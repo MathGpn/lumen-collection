@@ -216,3 +216,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Lumen deployment artifacts and private backups
+staticfiles/
+backups/
+*.dump
+*.sqlite3
+playwright-report/
+test-results/
+.tools/

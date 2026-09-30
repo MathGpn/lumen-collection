@@ -1,0 +1,50 @@
+name: Django checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: lumen
+          POSTGRES_USER: lumen
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DEBUG: "true"
+      SECRET_KEY: ci-only-secret-abcdefghijklmnopqrstuvwxyz-0123456789-not-for-production
+      ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DATABASE_URL: postgres://lumen:ci-only-password@localhost:5432/lumen
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          version: "0.12.21"
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run python manage.py makemigrations --check --dry-run
+      - run: uv run python manage.py test --verbosity 2
+      - name: Production static build and configuration check
+        env:
+          DEBUG: "false"
+          SITE_URL: https://lumen.example.org
+          RESEND_API_KEY: ci-placeholder
+          DEFAULT_FROM_EMAIL: Lumen <bonjour@lumen.example.org>
+          SUPPORT_EMAIL: contact@lumen.example.org
+          OPERATOR_NAME: CI test operator
+          OPERATOR_ADDRESS: CI test address
+        run: |
+          uv run python manage.py collectstatic --noinput
+          uv run python manage.py check --deploy --fail-level WARNING

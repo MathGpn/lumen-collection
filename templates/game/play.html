@@ -1,0 +1,30 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Explorer l'archipel · Lumen{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">ARCHIPEL 01 · LES ESPRITS DE LUMEN</div><h1>La découverte commence ici.</h1><p>Une petite capsule. Un nouvel esprit à rencontrer.</p></div><a class="text-link" href="{% url 'collection' %}">Voir ma collection <span aria-hidden="true">↗</span></a></div>
+<div class="play-layout">
+  <section class="draw-panel" aria-labelledby="draw-heading">
+    <div class="panel-topline"><span class="mini-label">LE PORTAIL DES ESPRITS</span><span class="live-tag"><span class="status-dot"></span> Collection permanente</span></div>
+    <div class="draw-stage" id="draw-stage">
+      <div class="stage-ring ring-one"></div><div class="stage-ring ring-two"></div>
+      <span class="stage-star star-one" aria-hidden="true">✦</span><span class="stage-star star-two" aria-hidden="true">✧</span><span class="stage-star star-three" aria-hidden="true">·</span>
+      <div class="capsule" id="capsule" {% if latest %}hidden{% endif %}><div class="capsule-glow"></div><div class="capsule-core"><span>✦</span></div><span class="capsule-shadow"></span></div>
+      <div class="draw-result {% if latest %}{{ latest.creature.rarity }}{% endif %}" id="draw-result" role="status" aria-live="polite" aria-atomic="true" {% if not latest %}hidden{% endif %}>
+        <span id="result-badge" class="result-badge">{% if latest.was_new %}Nouvelle découverte{% else %}Un compagnon de plus{% endif %}</span>
+        <img id="result-image" {% if latest %}src="{% static latest.creature.image_path %}" alt="{{ latest.creature.name }}"{% else %}alt=""{% endif %} width="240" height="240">
+        <div class="result-name"><h2 id="result-name">{{ latest.creature.name }}</h2><span id="result-rarity" class="rarity {{ latest.creature.rarity }}">{{ latest.creature.get_rarity_display }}</span></div>
+      </div>
+    </div>
+    <div class="draw-copy"><h2 id="draw-heading">{% if latest %}Un nouvel ami dans l'archipel.{% else %}Qui se cache dans ta capsule ?{% endif %}</h2><p id="draw-description">{% if latest %}{{ latest.creature.description }}{% else %}Les esprits les plus rares se font parfois attendre.{% endif %}</p></div>
+    <form class="draw-form" id="draw-form" method="post" action="{% url 'draw' %}" data-user="{{ user.pk }}">{% csrf_token %}<input type="hidden" name="request_id" value="{{ request_id }}"><button class="button draw-button" id="draw-button" {% if not user.email_verified or credit_balance == 0 %}disabled{% endif %}><span id="draw-button-label">Ouvrir une capsule</span><span class="button-cost">✧ 1 crédit</span></button></form>
+    <p id="draw-error" class="inline-error" role="alert" hidden></p>
+    <p class="draw-footnote">{% if credit_balance == 0 %}Réclame ton bonus quotidien pour continuer à explorer.{% else %}Un tirage = une créature · Les doublons sont conservés{% endif %}</p>
+  </section>
+  <aside class="play-sidebar">
+    <section class="daily-card"><div class="card-icon" aria-hidden="true">☀</div><div class="eyebrow">UN PETIT CADEAU QUOTIDIEN</div><h2>Un nouveau jour,<br>de nouvelles rencontres.</h2><p>Trois crédits à réclamer chaque jour pour continuer ton voyage.</p><form method="post" action="{% url 'daily' %}">{% csrf_token %}<button class="button secondary full" {% if not user.email_verified or not daily_available %}disabled{% endif %}>{% if daily_available %}Réclamer +3 crédits <span aria-hidden="true">↗</span>{% else %}Bonus reçu aujourd'hui ✓{% endif %}</button></form><span class="tiny">Renouvelé à minuit, heure de Paris.</span></section>
+    <section class="collection-summary"><div class="summary-title"><span>Ton carnet d'exploration</span><span aria-hidden="true">✦</span></div><div class="summary-stats"><div><strong><span data-discovered>{{ discovered }}</span><small>/20</small></strong><span>esprits découverts</span></div><div><strong data-total-draws>{{ total_draws }}</strong><span>capsules ouvertes</span></div></div><a href="{% url 'collection' %}" class="text-link">Feuilleter ma collection <span aria-hidden="true">→</span></a></section>
+    <section class="probability-card"><h3>Une part de hasard</h3><div class="probability-bar" aria-hidden="true"><span class="common"></span><span class="uncommon"></span><span class="rare"></span><span class="legendary"></span></div>{% for key,label,probability in rarities %}<div class="probability-row"><span><span class="rarity-dot {{ key }}"></span>{{ label }}</span><strong>{{ probability }} %</strong></div>{% endfor %}<a class="tiny text-link" href="{% url 'rules' %}">Comprendre les probabilités ↗</a></section>
+  </aside>
+</div>
+<div class="exploration-note"><span aria-hidden="true">✧</span><p>Prends ton temps. L'archipel sera encore là demain.</p><a href="{% url 'history' %}">Mon historique →</a></div>
+{% endblock %}

@@ -1,0 +1,27 @@
+[project]
+name = "lumen-collection"
+version = "0.1.0"
+description = "Un petit jeu de collection de créatures originales."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "Django>=5.2,<5.3",
+  "dj-database-url>=3,<4",
+  "psycopg[binary]>=3.2,<4",
+  "whitenoise>=6.9,<7",
+  "gunicorn>=23,<24; sys_platform != 'win32'",
+  "python-dotenv>=1.1,<2",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.12,<1"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+exclude = ["game/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+"tools/generate_art.py" = ["E501"] # SVG path markup is kept intact.

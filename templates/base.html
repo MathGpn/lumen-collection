@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <meta name="description" content="Explore l'archipel Lumen, découvre des créatures lumineuses et complète ta collection. Un petit jeu gratuit de tirage aléatoire.">
+  <title>{% block title %}Lumen · Un monde à collectionner{% endblock %}</title>
+  <link rel="icon" href="{% static 'game/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'game/style.css' %}">
+  <script src="{% static 'game/app.js' %}" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Aller au contenu</a>
+<header class="site-header">
+  <div class="nav-shell">
+    <a href="{% url 'home' %}" class="brand" aria-label="Lumen, accueil"><span class="brand-mark">✦</span> lumen<span class="beta">BÊTA</span></a>
+    <nav class="main-nav" aria-label="Navigation principale">
+      <a href="{% url 'play' %}" {% if request.resolver_match.url_name == 'play' %}aria-current="page"{% endif %}>Explorer</a>
+      <a href="{% url 'collection' %}" {% if request.resolver_match.url_name == 'collection' %}aria-current="page"{% endif %}>Collection</a>
+      <a href="{% url 'rules' %}" {% if request.resolver_match.url_name == 'rules' %}aria-current="page"{% endif %}>Le jeu</a>
+    </nav>
+    <div class="nav-account">
+    {% if user.is_authenticated %}
+      <span class="credit-pill"><span aria-hidden="true">✧</span> <strong data-balance>{{ credit_balance }}</strong><span class="credit-word"> crédits</span></span>
+      <a class="account-link" href="{% url 'account' %}" aria-label="Mon compte">Mon compte <span aria-hidden="true">↗</span></a>
+    {% else %}
+      <a class="account-link" href="{% url 'login' %}">Connexion</a>
+      <a class="button small" href="{% url 'signup' %}">Commencer <span aria-hidden="true">↗</span></a>
+    {% endif %}
+    </div>
+  </div>
+</header>
+<main id="main" class="page-shell">
+  {% if messages %}<div class="messages" aria-live="polite">{% for message in messages %}<div class="notice {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+  {% if user.is_authenticated and not user.email_verified %}
+  <div class="verification-notice"><div><strong>Ta première aventure t'attend.</strong><br>Vérifie ton adresse email pour débloquer les tirages et ton bonus quotidien.</div><form method="post" action="{% url 'resend_verification' %}">{% csrf_token %}<button class="button secondary small">Renvoyer l'email</button></form></div>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="site-footer"><div class="footer-shell"><span><span class="footer-star">✦</span> Lumen · Un monde à collectionner</span><nav aria-label="Informations"><a href="{% url 'rules' %}">Règles & probabilités</a><a href="{% url 'privacy' %}">Confidentialité</a>{% if user.is_staff %}<a href="{% url 'metrics' %}">Suivi</a>{% endif %}</nav><span class="footer-note">Créatures virtuelles · Aucun gain d'argent</span></div></footer>
+</body>
+</html>

@@ -1,0 +1,93 @@
+(() => {
+  "use strict";
+  const form = document.getElementById("draw-form");
+  if (!form || !window.fetch || !window.crypto?.randomUUID) return;
+  const stage = document.getElementById("draw-stage");
+  const capsule = document.getElementById("capsule");
+  const result = document.getElementById("draw-result");
+  const button = document.getElementById("draw-button");
+  const label = document.getElementById("draw-button-label");
+  const error = document.getElementById("draw-error");
+  const idInput = form.elements.request_id;
+  const storageKey = `lumen.pending.${form.dataset.user}`;
+  let busy = false;
+  // Retain the same request ID across network failures and page reloads.
+  // Storage can be disabled; the hidden field still provides in-page idempotency.
+  try {
+    const pending = sessionStorage.getItem(storageKey);
+    if (pending && /^[0-9a-f-]{36}$/i.test(pending)) idInput.value = pending;
+  } catch { /* Private browsers may disable session storage. */ }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy || button.disabled) return;
+    busy = true;
+    button.disabled = true;
+    label.textContent = "Une rencontre se prépare…";
+    error.hidden = true;
+    result.hidden = true;
+    capsule.hidden = false;
+    stage.classList.add("drawing");
+    stage.setAttribute("aria-busy", "true");
+    try { sessionStorage.setItem(storageKey, idInput.value); } catch { /* See above. */ }
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 20000);
+    let balance = null;
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        body: new URLSearchParams(new FormData(form)),
+        headers: { "Accept": "application/json" },
+        credentials: "same-origin",
+        signal: abort.signal,
+      });
+      if (response.redirected) {
+        window.location.assign(response.url);
+        return;
+      }
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error(response.status === 403
+          ? "Ta session a expiré. Recharge la page pour continuer."
+          : "L'archipel est momentanément indisponible. Réessaie : ton tirage ne sera pas débité deux fois.");
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Le tirage n'a pas pu être effectué.");
+      balance = data.balance;
+      // The response is authoritative; never compute credits or rarity in the browser.
+      document.querySelectorAll("[data-balance]").forEach((el) => { el.textContent = balance; });
+      document.querySelectorAll("[data-discovered]").forEach((el) => { el.textContent = data.discovered; });
+      document.querySelectorAll("[data-total-draws]").forEach((el) => { el.textContent = data.total_draws; });
+      const img = document.getElementById("result-image");
+      img.src = data.image;
+      img.alt = data.name;
+      document.getElementById("result-name").textContent = data.name;
+      document.getElementById("result-rarity").textContent = data.rarity_label;
+      document.getElementById("result-rarity").className = `rarity ${data.rarity}`;
+      document.getElementById("result-badge").textContent = data.new ? "Nouvelle découverte" : "Un compagnon de plus";
+      document.getElementById("draw-heading").textContent = data.new ? "Un nouvel ami dans l'archipel." : "Les retrouvailles font aussi plaisir.";
+      document.getElementById("draw-description").textContent = data.description;
+      result.className = `draw-result ${data.rarity}`;
+      idInput.value = data.next_request_id;
+      try { sessionStorage.removeItem(storageKey); } catch { /* See above. */ }
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!reduced) await new Promise((resolve) => setTimeout(resolve, 550));
+      capsule.hidden = true;
+      result.hidden = false;
+      result.setAttribute("role", "status");
+      result.setAttribute("aria-live", "polite");
+      if (balance === 0) document.querySelector(".draw-footnote").textContent = "Réclame ton bonus quotidien pour continuer à explorer.";
+    } catch (err) {
+      error.textContent = err.name === "AbortError"
+        ? "La connexion prend trop de temps. Réessaie : le même identifiant protège ton crédit."
+        : err.message || "Connexion interrompue. Réessaie dans un instant.";
+      error.hidden = false;
+    } finally {
+      clearTimeout(timeout);
+      stage.classList.remove("drawing");
+      stage.removeAttribute("aria-busy");
+      button.disabled = balance === 0;
+      label.textContent = "Ouvrir une capsule";
+      busy = false;
+    }
+  });
+})();
