@@ -12,6 +12,7 @@ def game_context(request):
         "support_email": settings.SUPPORT_EMAIL,
         "operator_name": settings.OPERATOR_NAME,
         "operator_address": settings.OPERATOR_ADDRESS,
+        "sentry_enabled": settings.SENTRY_ENABLED,
     }
     if request.user.is_authenticated:
         context.update(game_state(request.user))

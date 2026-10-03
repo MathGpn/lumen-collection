@@ -51,14 +51,53 @@ revenir à une ancienne migration ni désactiver sa contrainte pour dépanner.
 Un tirage qui échoue dans `perform_draw` est annulé par sa transaction, sans
 débit du portefeuille ni mouvement de crédit persistant.
 
-Pour recevoir des alertes automatiques sur les exceptions, une intégration Sentry
-pour Django est une étape supplémentaire à configurer. Un moniteur externe de
-`/health/` complète ce suivi pour l'indisponibilité du service et de la base ;
-il ne valide pas le fonctionnement d'un tirage. Aucune intégration externe
-de monitoring n'est activée dans cette version.
+## Activer Sentry
+
+L'intégration Django du SDK Sentry est installée, mais n'envoie rien tant que
+`SENTRY_DSN` est vide. Aucun SDK navigateur ni route publique provoquant une erreur
+n'est ajouté. Les logs Render restent disponibles.
+
+1. Dans Sentry, créer un projet **Python → Django**, nommé par exemple `lumen`.
+2. Copier le DSN du projet dans **Render → service → Environment**, sous la clé
+   `SENTRY_DSN`. Ne pas le mettre dans les fichiers suivis par Git.
+3. Ajouter `SENTRY_ENVIRONMENT=production`. `SENTRY_RELEASE` est facultatif : le
+   commit `RENDER_GIT_COMMIT` fourni par Render est utilisé automatiquement.
+4. Pousser le code, attendre la CI, puis vérifier le nouveau déploiement **Live**.
+   Pour un service existant, les nouvelles variables du Blueprint peuvent nécessiter
+   un ajout manuel dans Environment.
+5. Dans Sentry, configurer une alerte d'erreur pour ce projet et l'environnement
+   `production`, avec notification email sur les nouveaux incidents et les régressions.
+   Vérifier la réception d'un événement avant de considérer le monitoring opérationnel.
+
+Pour tester le DSN sans interrompre le jeu, configurer les variables Sentry dans
+la session d'un poste de confiance (ou dans `.env`, ignoré par Git), puis exécuter :
+
+```powershell
+uv run python manage.py sentry_test
+```
+
+La commande soumet une erreur synthétique `Lumen Sentry configuration test`, attend
+la vidange du SDK et affiche son identifiant. Vérifier cet identifiant dans **Issues**
+en sélectionnant le bon environnement ; l'identifiant seul ne prouve pas sa réception.
+Le plan gratuit Render ne propose pas de shell distant : ce test peut être lancé
+localement avec le DSN du même projet, sans accéder à la base de production.
+
+Les exceptions Django et les logs de niveau ERROR remontent avec leur trace,
+environnement et version. La collecte des formulaires, variables locales, cookies,
+en-têtes, paramètres d'URL, identité du compte et breadcrumbs est désactivée ou retirée
+avant envoi. L'URL devient le modèle de route, sans token de vérification ni
+réinitialisation. Les emails et URLs présents dans les messages d'exception sont
+masqués ; les détails de lignes PostgreSQL sont retirés. Le tracing, le profilage et
+l'envoi des logs complets sont désactivés. La page de confidentialité mentionne Sentry
+uniquement lorsqu'il est activé.
+
+Un moniteur externe de `/health/` complète ce suivi pour l'indisponibilité du service
+et de la base ; il ne valide pas le fonctionnement d'un tirage. Pour couper l'envoi
+Sentry, vider `SENTRY_DSN` puis redéployer.
 
 Documentation : [logs Render](https://render.com/docs/logging),
 [déploiements Render](https://render.com/docs/deploys).
+SDK : [intégration Django](https://docs.sentry.io/platforms/python/integrations/django/).
 
 ## Sauvegarde et restauration
 

@@ -1,5 +1,27 @@
 # Vérification de la bêta — 30 septembre 2026
 
+## Intégration Sentry — 3 octobre 2026
+
+- SDK Python Sentry 2.71.0 ajouté et verrouillé avec ses dépendances ; image Docker
+  construite avec `uv sync --frozen`. Activation uniquement avec `SENTRY_DSN`.
+  Environnement configurable et release issue du commit Render par défaut.
+- Capture des erreurs Django et logs ERROR ; tracing, profilage, session tracking
+  et envoi des logs complets désactivés. Aucun SDK navigateur ajouté.
+- Avant envoi : retrait des identités, données de requête, cookies, en-têtes,
+  paramètres d'URL, variables locales, données extra et breadcrumbs ; remplacement
+  des URLs par les routes sans paramètres ; masquage des emails et URLs dans les
+  exceptions, et retrait des détails de lignes PostgreSQL.
+- **77 tests Django réussis sur PostgreSQL, aucun ignoré**, dont neuf tests Sentry.
+  Une vraie réponse Django 500 est capturée une seule fois dans un transport mémoire,
+  avec environnement et release, sans formulaire, cookie ni paramètre d'URL de test.
+  Aucun événement n'est envoyé à un compte Sentry pendant les tests.
+- Commande `sentry_test` pour une erreur synthétique, sans route publique ni mutation
+  du jeu. Configuration absente refusée ; soumission et vidange du SDK vérifiées.
+  Mention Sentry dans la confidentialité uniquement lorsque l'intégration est active.
+- Ruff, formatage, absence de migration manquante et contrôle de production passent.
+  Création du projet Sentry, DSN Render, déploiement, alerte et réception effective
+  restent à configurer/vérifier avec les accès de l'exploitant.
+
 ## Compatibilité du déploiement et logs — 3 octobre 2026
 
 - L'erreur `game_ownedcreature.appearance` a été reproduite avec le modèle

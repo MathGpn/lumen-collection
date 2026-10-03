@@ -43,6 +43,12 @@ Les cinq tests de concurrence sont exécutés avec PostgreSQL et ignorés avec S
 
 Les tests JavaScript utilisent Node.js et son lanceur intégré, sans dépendance npm.
 
+Sentry est disponible pour le suivi des erreurs Django : renseigner `SENTRY_DSN`
+dans Render et `SENTRY_ENVIRONMENT=production`. Le commit déployé est associé aux
+erreurs automatiquement. Sans DSN, aucun événement n'est envoyé. La commande
+`uv run python manage.py sentry_test` permet une vérification sans interrompre le jeu.
+Voir le [guide de déploiement](docs/DEPLOYMENT.md#activer-sentry).
+
 ## Règles
 
 - 10 crédits à la création du compte, puis 3 crédits réclamables une fois par jour civil à Paris, sans rattrapage.
