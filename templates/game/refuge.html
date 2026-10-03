@@ -1,0 +1,34 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Mon refuge · Lumen{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">UN PETIT COIN RIEN QU'À TOI</div><h1>{{ refuge.name }}.</h1><p>Six places pour tes compagnons préférés. Un endroit pour les retrouver.</p></div><a class="button secondary" href="#refuge-editor">Aménager mon refuge ↓</a></div>
+<section class="refuge-scene theme-{{ refuge.theme }} decoration-{{ refuge.decoration }}" aria-label="{{ refuge.get_theme_display }} avec {{ refuge.get_decoration_display }}">
+  <div class="refuge-sky" aria-hidden="true"><span class="refuge-sun"></span><span class="refuge-cloud cloud-left"></span><span class="refuge-cloud cloud-right"></span><span class="refuge-stars">✧ · ✦ · ✧</span></div>
+  <div class="refuge-island" aria-hidden="true"></div><div class="refuge-path" aria-hidden="true"></div>
+  <div class="refuge-ornaments" aria-hidden="true"><span class="ornament ornament-one"></span><span class="ornament ornament-two"></span><span class="ornament ornament-three"></span><span class="ornament ornament-four"></span><span class="ornament ornament-five"></span></div>
+  {% for seat in scene_slots %}
+  <a class="refuge-seat seat-{{ seat.position }} {% if seat.slot %}occupied{% else %}empty-seat{% endif %}" href="#id_slot_{{ seat.position }}" aria-label="Modifier l'emplacement {{ seat.position }}{% if seat.slot %}, {{ seat.slot.companion.creature.name }}{% else %}, libre{% endif %}">
+    {% if seat.slot %}<div class="refuge-companion appearance-{{ seat.slot.companion.appearance }}"><span class="cosmetic-sparkles" aria-hidden="true">✧ ✦ ✧</span><img src="{% static seat.slot.companion.creature.image_path %}" alt="" width="180" height="180"></div><span class="seat-caption">{{ seat.slot.companion.creature.name }}</span>{% else %}<span class="empty-seat-mark" aria-hidden="true">+</span><span class="seat-caption">Place {{ seat.position }}</span>{% endif %}
+  </a>
+  {% endfor %}
+  <span class="refuge-scene-label">{{ refuge.get_theme_display }} · Ton refuge personnel</span>
+</section>
+<p class="refuge-story"><span aria-hidden="true">✦</span> {{ refuge_story }}</p>
+{% if not discovered %}<div class="notice">Ta première créature pourra bientôt s'installer ici. <a class="text-link" href="{% url 'play' %}">Ouvrir une capsule →</a></div>{% endif %}
+<div class="refuge-layout">
+  <section class="refuge-editor form-panel" id="refuge-editor"><div class="eyebrow">FAIS COMME CHEZ TOI</div><h2>Aménager mon refuge</h2><p>Choisis une ambiance et installe tes compagnons. Leurs apparences suivent tes choix dans la collection.</p>
+    <form method="post">{% csrf_token %}
+      {% if form.non_field_errors %}<div class="field-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="refuge-settings">{% for field in setting_fields %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="field-errors" role="alert">{{ field.errors }}</div>{% endif %}</div>{% endfor %}</div>
+      <h3>Mes six compagnons</h3><p class="tiny">Chaque esprit occupe une place. Tu peux laisser des emplacements libres.</p>
+      <div class="refuge-slot-fields">{% for field in slot_fields %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="field-errors" role="alert">{{ field.errors }}</div>{% endif %}</div>{% endfor %}</div>
+      <button class="button full" {% if not email_verified %}disabled{% endif %}>Enregistrer mon refuge ↗</button>
+    </form>
+  </section>
+  <aside class="refuge-unlocks"><div class="eyebrow">LA COLLECTION FAIT GRANDIR LE REFUGE</div><h2>{{ discovered }} esprit{{ discovered|pluralize }} découvert{{ discovered|pluralize }}</h2><p>Les ambiances et décorations se débloquent avec des espèces différentes, y compris celles reçues grâce aux objectifs.</p>
+    <h3>Ambiances</h3>{% for option in themes %}<div class="refuge-unlock {% if option.unlocked %}unlocked{% endif %}"><span>{{ option.label }}</span><small>{% if option.unlocked %}Disponible ✓{% else %}{{ option.required }} découvertes{% endif %}</small></div>{% endfor %}
+    <h3>Décorations</h3>{% for option in decorations %}<div class="refuge-unlock {% if option.unlocked %}unlocked{% endif %}"><span>{{ option.label }}</span><small>{% if option.unlocked %}Disponible ✓{% else %}{{ option.required }} découvertes{% endif %}</small></div>{% endfor %}
+    <a class="text-link" href="{% url 'collection' %}">Choisir les apparences →</a>
+  </aside>
+</div>
+{% endblock %}

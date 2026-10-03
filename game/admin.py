@@ -1,7 +1,17 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import Creature, CreditMovement, Draw, OwnedCreature, User, Wallet
+from .models import (
+    Creature,
+    CreditMovement,
+    Draw,
+    ObjectiveClaim,
+    OwnedCreature,
+    Refuge,
+    RefugeSlot,
+    User,
+    Wallet,
+)
 
 admin.site.site_header = "Lumen · Administration"
 admin.site.site_title = "Lumen"
@@ -65,4 +75,19 @@ class MovementAdmin(ReadOnlyAdmin):
 
 @admin.register(OwnedCreature)
 class CollectionAdmin(ReadOnlyAdmin):
-    list_display = ("user", "creature", "count", "discovered_at")
+    list_display = ("user", "creature", "count", "appearance", "discovered_at")
+
+
+@admin.register(ObjectiveClaim)
+class ObjectiveAdmin(ReadOnlyAdmin):
+    list_display = ("user", "code", "creature", "claimed_at")
+
+
+@admin.register(Refuge)
+class RefugeAdmin(ReadOnlyAdmin):
+    list_display = ("user", "name", "theme", "decoration")
+
+
+@admin.register(RefugeSlot)
+class RefugeSlotAdmin(ReadOnlyAdmin):
+    list_display = ("refuge", "position", "companion")

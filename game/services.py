@@ -22,6 +22,33 @@ class EmailNotVerified(GameError):
     pass
 
 
+def game_state(user):
+    account = User.objects.select_related("wallet").filter(pk=user.pk).first()
+    wallet = getattr(account, "wallet", None)
+    balance = wallet.balance if wallet else 0
+    verified = bool(account and account.is_active and account.email_verified)
+    daily_available = bool(
+        wallet
+        and not CreditMovement.objects.filter(
+            wallet=wallet, kind="daily", grant_date=timezone.localdate()
+        ).exists()
+    )
+    if not verified:
+        message = "Vérifie ton adresse email pour ouvrir une capsule."
+    elif balance:
+        message = "Un tirage = une créature · Les doublons sont conservés"
+    elif daily_available:
+        message = "Réclame ton bonus quotidien pour continuer à explorer."
+    else:
+        message = "Prochain bonus à minuit, heure de Paris. Ta collection reste accessible."
+    return {
+        "balance": balance,
+        "email_verified": verified,
+        "daily_available": daily_available,
+        "draw_message": message,
+    }
+
+
 def choose_creature():
     roll = secrets.randbelow(100)
     threshold = 0

@@ -10,13 +10,35 @@
   const error = document.getElementById("draw-error");
   const idInput = form.elements.request_id;
   const storageKey = `lumen.pending.${form.dataset.user}`;
+  let verified = form.dataset.emailVerified === "true";
+  let balance = Number(document.querySelector("[data-balance]").textContent);
+  let pendingRetry = false;
   let busy = false;
+  const updateButton = () => {
+    button.disabled = !verified || (balance === 0 && !pendingRetry);
+    label.textContent = pendingRetry ? "Réessayer le même tirage" : "Ouvrir une capsule";
+  };
+  const updateState = (data) => {
+    if (typeof data.balance !== "number") return;
+    balance = data.balance;
+    verified = data.email_verified;
+    document.querySelectorAll("[data-balance]").forEach((el) => { el.textContent = balance; });
+    document.querySelector(".draw-footnote").textContent = data.draw_message;
+    const dailyButton = document.querySelector(".daily-card button");
+    dailyButton.disabled = !verified || !data.daily_available;
+    dailyButton.textContent = !verified ? "Vérifie ton email pour recevoir le bonus"
+      : data.daily_available ? "Réclamer +3 crédits ↗" : "Bonus reçu aujourd'hui ✓";
+  };
   // Retain the same request ID across network failures and page reloads.
   // Storage can be disabled; the hidden field still provides in-page idempotency.
   try {
     const pending = sessionStorage.getItem(storageKey);
-    if (pending && /^[0-9a-f-]{36}$/i.test(pending)) idInput.value = pending;
+    if (pending && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pending)) {
+      idInput.value = pending;
+      pendingRetry = true;
+    }
   } catch { /* Private browsers may disable session storage. */ }
+  updateButton();
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -25,6 +47,7 @@
     button.disabled = true;
     label.textContent = "Une rencontre se prépare…";
     error.hidden = true;
+    const hadResult = !result.hidden;
     result.hidden = true;
     capsule.hidden = false;
     stage.classList.add("drawing");
@@ -32,7 +55,7 @@
     try { sessionStorage.setItem(storageKey, idInput.value); } catch { /* See above. */ }
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 20000);
-    let balance = null;
+    pendingRetry = true;
     try {
       const response = await fetch(form.action, {
         method: "POST",
@@ -51,12 +74,21 @@
           : "L'archipel est momentanément indisponible. Réessaie : ton tirage ne sera pas débité deux fois.");
       }
       const data = await response.json();
+      updateState(data);
+      if (!response.ok && (response.status === 403 || response.status === 409)) {
+        pendingRetry = false;
+        try { sessionStorage.removeItem(storageKey); } catch { /* See above. */ }
+      }
       if (!response.ok) throw new Error(data.error || "Le tirage n'a pas pu être effectué.");
-      balance = data.balance;
       // The response is authoritative; never compute credits or rarity in the browser.
-      document.querySelectorAll("[data-balance]").forEach((el) => { el.textContent = balance; });
       document.querySelectorAll("[data-discovered]").forEach((el) => { el.textContent = data.discovered; });
       document.querySelectorAll("[data-total-draws]").forEach((el) => { el.textContent = data.total_draws; });
+      const objectiveHint = document.getElementById("objective-hint");
+      if (objectiveHint && typeof data.objectives_ready === "number") {
+        objectiveHint.textContent = data.objectives_ready
+          ? `${data.objectives_ready} récompense${data.objectives_ready > 1 ? "s" : ""} à réclamer`
+          : "Des rencontres garanties à 3, 12 et 40 capsules";
+      }
       const img = document.getElementById("result-image");
       img.src = data.image;
       img.alt = data.name;
@@ -68,6 +100,7 @@
       document.getElementById("draw-description").textContent = data.description;
       result.className = `draw-result ${data.rarity}`;
       idInput.value = data.next_request_id;
+      pendingRetry = false;
       try { sessionStorage.removeItem(storageKey); } catch { /* See above. */ }
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (!reduced) await new Promise((resolve) => setTimeout(resolve, 550));
@@ -75,8 +108,9 @@
       result.hidden = false;
       result.setAttribute("role", "status");
       result.setAttribute("aria-live", "polite");
-      if (balance === 0) document.querySelector(".draw-footnote").textContent = "Réclame ton bonus quotidien pour continuer à explorer.";
     } catch (err) {
+      capsule.hidden = hadResult;
+      result.hidden = !hadResult;
       error.textContent = err.name === "AbortError"
         ? "La connexion prend trop de temps. Réessaie : le même identifiant protège ton crédit."
         : err.message || "Connexion interrompue. Réessaie dans un instant.";
@@ -85,8 +119,7 @@
       clearTimeout(timeout);
       stage.classList.remove("drawing");
       stage.removeAttribute("aria-busy");
-      button.disabled = balance === 0;
-      label.textContent = "Ouvrir une capsule";
+      updateButton();
       busy = false;
     }
   });

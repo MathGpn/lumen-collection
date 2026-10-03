@@ -17,13 +17,23 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .catalog import RARITIES
-from .forms import DeleteAccountForm, EmailAuthenticationForm, SignupForm
-from .models import Creature, CreditMovement, Draw, User
+from .forms import DeleteAccountForm, EmailAuthenticationForm, RefugeForm, SignupForm
+from .gameplay import claim_objective, objective_cards, save_refuge, set_appearance
+from .models import Creature, CreditMovement, Draw, Refuge, User
+from .progression import (
+    APPEARANCES,
+    REFUGE_CAPACITY,
+    REFUGE_DECORATIONS,
+    REFUGE_THEMES,
+    refuge_story,
+    unlocked_options,
+)
 from .services import (
     EmailNotVerified,
     GameError,
     claim_daily,
     consume_rate,
+    game_state,
     perform_draw,
     send_verification,
     verify_email,
@@ -156,6 +166,8 @@ def resend_verification(request):
 @login_required
 def play(request):
     latest = request.user.draws.select_related("creature").first()
+    total_draws = request.user.draws.count()
+    objectives = objective_cards(request.user, total_draws)
     return render(
         request,
         "game/play.html",
@@ -163,7 +175,8 @@ def play(request):
             "latest": latest,
             "request_id": uuid.uuid4(),
             "discovered": request.user.collection.count(),
-            "total_draws": request.user.draws.count(),
+            "total_draws": total_draws,
+            "objectives_ready": sum(item["ready"] for item in objectives),
             "preview": Creature.objects.filter(slug__in=["sylve", "astral", "aurora"]),
         },
     )
@@ -189,11 +202,12 @@ def draw(request):
             return response
         return too_many()
     try:
-        result, balance = perform_draw(request.user, request_id)
+        result, _ = perform_draw(request.user, request_id)
     except GameError as exc:
         if wants_json:
             return JsonResponse(
-                {"error": str(exc)}, status=403 if isinstance(exc, EmailNotVerified) else 409
+                {"error": str(exc), **game_state(request.user)},
+                status=403 if isinstance(exc, EmailNotVerified) else 409,
             )
         messages.error(request, str(exc))
         return redirect("play")
@@ -210,10 +224,11 @@ def draw(request):
                 "number": result.creature.number,
                 "image": static(result.creature.image_path),
                 "new": result.was_new,
-                "balance": balance,
+                **game_state(request.user),
                 "discovered": request.user.collection.count(),
                 "total_draws": request.user.draws.count(),
                 "next_request_id": str(uuid.uuid4()),
+                "objectives_ready": sum(item["ready"] for item in objective_cards(request.user)),
             }
         )
     messages.success(
@@ -246,10 +261,16 @@ def daily(request):
 @login_required
 def collection(request):
     rarity = request.GET.get("rarete", "")
-    owned = {item.creature_id: item.count for item in request.user.collection.all()}
+    if rarity not in {r for r, _, _ in RARITIES}:
+        rarity = ""
+    owned = {item.creature_id: item for item in request.user.collection.all()}
     creatures = list(Creature.objects.all())
+    progress_steps = [creature.pk in owned for creature in creatures]
     for creature in creatures:
-        creature.owned_count = owned.get(creature.pk, 0)
+        item = owned.get(creature.pk)
+        creature.owned_count = item.count if item else 0
+        creature.appearance = item.appearance if item else "natural"
+        creature.appearances = unlocked_options(APPEARANCES, creature.owned_count)
     if rarity in dict((r, label) for r, label, _ in RARITIES):
         creatures = [c for c in creatures if c.rarity == rarity]
     return render(
@@ -259,8 +280,96 @@ def collection(request):
             "creatures": creatures,
             "selected_rarity": rarity,
             "discovered": len(owned),
-            "copies": sum(owned.values()),
-            "progress_steps": range(len(owned)),
+            "copies": sum(item.count for item in owned.values()),
+            "progress_steps": progress_steps,
+        },
+    )
+
+
+@login_required
+def objectives(request):
+    return render(request, "game/objectives.html", {"objectives": objective_cards(request.user)})
+
+
+@login_required
+@require_POST
+def objective_reward(request, code):
+    if limited(request, "objective", 20, 60, request.user.pk):
+        return too_many()
+    try:
+        claim, granted = claim_objective(request.user, code)
+        messages.success(
+            request,
+            f"{claim.creature.name} rejoint ta collection !"
+            if granted
+            else "Tu as déjà reçu cette récompense.",
+        )
+    except GameError as exc:
+        messages.error(request, str(exc))
+    return redirect("objectives")
+
+
+@login_required
+@require_POST
+def appearance(request, creature_id):
+    if limited(request, "appearance", 30, 60, request.user.pk):
+        return too_many()
+    try:
+        set_appearance(request.user, creature_id, request.POST.get("appearance", ""))
+        messages.success(request, "L'apparence de ton esprit est enregistrée.")
+    except GameError as exc:
+        messages.error(request, str(exc))
+    return redirect("collection")
+
+
+@login_required
+def refuge(request):
+    home = Refuge.objects.filter(user=request.user).first() or Refuge(user=request.user)
+    slots = (
+        {slot.position: slot for slot in home.slots.select_related("companion__creature")}
+        if home.pk
+        else {}
+    )
+    initial = {"name": home.name, "theme": home.theme, "decoration": home.decoration}
+    initial.update({f"slot_{position}": slot.companion_id for position, slot in slots.items()})
+    form = RefugeForm(
+        request.user, request.POST if request.method == "POST" else None, initial=initial
+    )
+    if request.method == "POST":
+        if limited(request, "refuge", 30, 60, request.user.pk):
+            return too_many()
+        if form.is_valid():
+            try:
+                save_refuge(
+                    request.user,
+                    form.cleaned_data["name"],
+                    form.cleaned_data["theme"],
+                    form.cleaned_data["decoration"],
+                    [
+                        companion.pk if (companion := form.cleaned_data[f"slot_{i}"]) else None
+                        for i in range(1, REFUGE_CAPACITY + 1)
+                    ],
+                )
+            except GameError as exc:
+                form.add_error(None, str(exc))
+            else:
+                messages.success(request, "Ton refuge est prêt à accueillir tes compagnons.")
+                return redirect("refuge")
+    discovered = request.user.collection.count()
+    fields = list(form)
+    return render(
+        request,
+        "game/refuge.html",
+        {
+            "refuge": home,
+            "scene_slots": [{"position": i, "slot": slots.get(i)} for i in range(1, 7)],
+            "refuge_story": refuge_story(slot.companion.creature.slug for slot in slots.values()),
+            "form": form,
+            "setting_fields": fields[:3],
+            "slot_fields": fields[3:],
+            "themes": unlocked_options(REFUGE_THEMES, discovered),
+            "decorations": unlocked_options(REFUGE_DECORATIONS, discovered),
+            "discovered": discovered,
         },
     )
 

@@ -1,8 +1,21 @@
 # Lumen · Un monde à collectionner
 
-Jeu web gratuit en français : 20 créatures originales, quatre raretés et collection persistante. Django 5.2 LTS, Python 3.12, PostgreSQL, templates et JavaScript léger. Les achats ne sont pas activés.
+Jeu web gratuit en français : 40 créatures originales, quatre raretés et collection persistante. Django 5.2 LTS, Python 3.12, PostgreSQL, templates et JavaScript léger. Les achats ne sont pas activés.
 
 ## Lancer en local
+
+Avec Docker Desktop démarré, depuis ce dossier :
+
+```powershell
+docker compose up --build -d --wait
+```
+
+Ouvrir `http://localhost:8000`. Django et PostgreSQL sont configurés automatiquement,
+les données persistent dans un volume et les emails de vérification apparaissent dans
+`docker compose logs -f web`. Aucune copie de `.env` n'est nécessaire.
+Voir le [guide Docker](docs/DOCKER.md) pour les commandes d'administration, les tests et le port.
+
+### Sans Docker
 
 Installer [uv](https://docs.astral.sh/uv/getting-started/installation/), puis depuis le dossier du projet :
 
@@ -23,19 +36,31 @@ uv run python manage.py test --verbosity 2
 uv run ruff check .
 uv run ruff format --check .
 uv run python manage.py makemigrations --check --dry-run
+node --test game/tests/test_app.cjs
 ```
 
-Les trois tests de concurrence sont exécutés avec PostgreSQL et ignorés avec SQLite. La CI les exécute avec PostgreSQL 17. Administration : `/admin/` ; statistiques staff : `/suivi/`.
+Les cinq tests de concurrence sont exécutés avec PostgreSQL et ignorés avec SQLite. La CI les exécute avec PostgreSQL 17. Administration : `/admin/` ; statistiques staff : `/suivi/`.
+
+Les tests JavaScript utilisent Node.js et son lanceur intégré, sans dépendance npm.
 
 ## Règles
 
 - 10 crédits à la création du compte, puis 3 crédits réclamables une fois par jour civil à Paris, sans rattrapage.
 - Un tirage coûte 1 crédit. Commun 65 %, peu commun 25 %, rare 9 %, légendaire 1 %.
-- Une créature choisie uniformément dans la rareté obtenue. Doublons conservés ; aucun échange, revente, recyclage ou garantie.
+- Une créature choisie uniformément dans la rareté obtenue. Doublons conservés ; aucun échange, revente ou recyclage. Les capsules restent indépendantes et aléatoires.
+- Objectifs permanents : Sylve après 3 capsules, Ondine après 12, Hélios après 40. Récompenses garanties à réclamer sur `/objectifs/`, une fois par compte, sans crédit ni tirage supplémentaire. Les anciens tirages comptent aussi.
+- Apparences cosmétiques : halo à 2 exemplaires, constellation à 4 ; sélectionner l'apparence dans la collection. Tous les exemplaires sont conservés.
+- Refuge personnel sur `/refuge/` : nom, six compagnons différents, ambiance et décoration sauvegardés. Bord de mer à 8 espèces, nuit étoilée à 20 ; fleurs à 3, pierres à 8 et lanternes à 15. Les récompenses d'objectifs contribuent à la collection.
 - Solde, attribution et mouvement de crédit dans une transaction. Identifiant UUID propre à chaque demande, rejouable sans nouveau débit ; verrous PostgreSQL sur le compte et le portefeuille.
 - Limites d'abus stockées en base, partagées entre processus. Les en-têtes réseau fournis par le client ne sont pas utilisés comme preuve d'identité. Un proxy mutualisé peut donc partager une limite réseau ; les limites par compte/email restent séparées.
 
-Les 20 illustrations sont des SVG originaux intégrés. Pour les régénérer : `uv run python tools/generate_art.py`. Le catalogue initial est figé dans une migration ; modifier seulement `game/catalog.py` ne modifie pas les données déjà déployées.
+Les réclamations et personnalisations utilisent les mêmes verrous de compte que les
+tirages. Les récompenses ne créent aucun débit et ont une contrainte d'unicité en base.
+Le refuge accepte uniquement les créatures du joueur ; la suppression du compte efface
+aussi ses récompenses, ses apparences et son refuge. La migration `0004` ajoute ces
+données sans modifier les tirages, exemplaires et crédits existants.
+
+Les 40 illustrations sont des SVG originaux intégrés. Pour les régénérer : `uv run python tools/generate_art.py`. Le catalogue initial est figé dans une migration ; modifier seulement `game/catalog.py` ne modifie pas les données déjà déployées.
 
 ## Publication
 

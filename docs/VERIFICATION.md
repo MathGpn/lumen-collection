@@ -1,5 +1,82 @@
 # Vérification de la bêta — 30 septembre 2026
 
+## Objectifs, apparences et refuge — 3 octobre 2026
+
+- Trois récompenses fixes : Sylve à 3 capsules, Ondine à 12, Hélios à 40. Les tirages
+  existants contribuent à la progression. Une réclamation ajoute un seul exemplaire,
+  sans modifier le solde ni créer de tirage ; les demandes répétées restent sans effet.
+- Halo à 2 exemplaires et constellation à 4, sans consommation des doublons. L'apparence
+  choisie persiste dans la collection et le refuge. La base refuse les apparences dont
+  le seuil n'est pas atteint.
+- Refuge privé : nom, six emplacements, trois ambiances et quatre décorations, avec
+  déblocages selon les espèces découvertes. Le serveur refuse les esprits d'un autre
+  compte, les emplacements en double et les options verrouillées. Certaines associations
+  de compagnons affichent une petite scène narrative.
+- Récompenses, apparences et refuge nécessitent un email vérifié et des formulaires
+  protégés par CSRF ; les écritures partagent les verrous du compte. Les nouvelles
+  données disparaissent avec la suppression du compte.
+- **67 tests Django réussis sur PostgreSQL, aucun ignoré**, dont 17 nouveaux tests
+  fonctionnels et deux nouveaux tests de concurrence. Les 6 tests JavaScript passent.
+  Ruff, formatage et absence de migration en attente vérifiés.
+- La migration additive `0004` préserve collection, tirages et crédits ; le test de
+  migration vérifie aussi l'apparence naturelle des anciens exemplaires. La base SQLite
+  locale a été sauvegardée dans `backups/before-gameplay-20261003T172930Z.sqlite3` avant
+  son application. L'image Docker a été reconstruite et sa migration appliquée.
+- Accueil, règles, santé et nouvelle feuille de style répondent en HTTP 200 sur le
+  port publié. L'audit PostgreSQL des crédits passe. Collecte et compression des fichiers
+  statiques vérifiées ; `check --deploy --fail-level WARNING` passe avec une configuration
+  temporaire de validation, comprenant une clé longue. Le Compose reste configuré pour
+  le développement local.
+- Aucun navigateur connecté n'est disponible dans cette session ; la tentative
+  d'ouverture du navigateur intégré confirme son indisponibilité. Les réponses et
+  parcours Django sont vérifiés, mais le rendu visuel sur ordinateur et mobile reste
+  à contrôler. Les styles respectent la préférence de réduction des animations.
+
+## Cohérence de l'interface — 3 octobre 2026
+
+- La progression affiche une case par créature du catalogue complet, y compris
+  lorsqu'un filtre de rareté est actif. Le compteur et les attributs d'accessibilité
+  suivent le même total ; un filtre invalide revient à « Tous les esprits ».
+- Les messages distinguent email non vérifié, bonus disponible et bonus déjà reçu.
+  Le dernier crédit dépensé affiche le prochain bonus si celui du jour a déjà été pris.
+  Les réponses JSON actualisent aussi le solde et la disponibilité du bonus après
+  un refus de tirage, pour corriger une page devenue obsolète.
+- Le titre d'un doublon reste identique après rechargement. Une erreur réseau restaure
+  le résultat précédent et propose de réessayer le même identifiant. Le rechargement
+  permet cette récupération même avec un solde nul, pour un compte vérifié.
+- **48 tests Django réussis dans Docker sur PostgreSQL, aucun ignoré**, dont cinq
+  nouvelles régressions. **6 tests JavaScript réussis** avec le lanceur Node intégré ;
+  ils sont également ajoutés à la CI. Ruff, formatage, syntaxe JavaScript et absence
+  de migration en attente vérifiés. L'image corrigée a été reconstruite et les deux
+  services Docker sont sains.
+- L'audit des crédits Docker passe. L'audit de la base SQLite locale confirme l'écart
+  préexistant du portefeuille n° 2 signalé ci-dessous ; aucun solde historique n'a été
+  modifié. Le rendu visuel en navigateur reste à vérifier.
+
+## Catalogue de 40 cartes et Docker — 3 octobre 2026
+
+- Les ajouts V2 de gameplay et de paiement ont été retirés. Seuls les 20 nouvelles
+  créatures et leurs SVG sont conservés, avec les compteurs et probabilités adaptés.
+- Une migration de données ajoute les cartes 21 à 40 sans modifier les comptes, les
+  anciens tirages, crédits ou exemplaires. Un test couvre cette conservation.
+- **43 tests réussis dans Docker sur PostgreSQL, aucun ignoré**, y compris les trois
+  tests de concurrence de la bêta.
+- Construction réelle de l'image Python 3.12.14/uv avec dépendances verrouillées ;
+  migrations et collecte des fichiers statiques au démarrage ; services web et PostgreSQL
+  déclarés sains par leurs healthchecks.
+- Accueil et endpoint de santé accessibles depuis Windows via le port publié ; les
+  43 fichiers statiques du jeu (40 SVG, CSS, JavaScript et favicon) répondent correctement.
+- Après `docker compose down` puis `docker compose up -d --wait`, le compte synthétique,
+  son tirage, sa collection et son solde sont conservés. Le compte de test est ensuite
+  supprimé et l'audit du journal de crédits passe sur la base Docker.
+- L'image tourne sans privilèges administrateur et exclut `.env`, bases SQLite et sauvegardes.
+- La base SQLite locale a été sauvegardée avant le retrait des migrations V2. Collection et
+  tirages sont conservés ; le crédit d'expédition déjà dépensé n'a pas créé de solde négatif.
+  L'écart comptable préexistant du portefeuille local n° 2 reste à rapprocher séparément.
+  La base Docker est distincte et n'importe pas automatiquement ces données locales.
+
+Les vérifications ci-dessous concernent la bêta initiale.
+
 Vérifications exécutées localement, avec Python 3.12.14, Django 5.2.17 et PostgreSQL 17.11.
 
 - **42 tests réussis sur PostgreSQL**, aucun test ignoré. Ils couvrent les comptes, emails simulés, suppression, isolation des collections, probabilités déterministes, transactions, bonus à minuit et aux changements d'heure, limites d'abus et contrôle des soldes.

@@ -9,8 +9,15 @@ from django.urls import reverse
 from django.utils import timezone
 
 from game.forms import SignupForm
-from game.models import CreditMovement, Draw, OwnedCreature, RateBucket, User, Wallet
-from game.services import GameError, consume_rate, perform_draw, send_verification, verify_email
+from game.models import Creature, CreditMovement, Draw, OwnedCreature, RateBucket, User, Wallet
+from game.services import (
+    GameError,
+    claim_daily,
+    consume_rate,
+    perform_draw,
+    send_verification,
+    verify_email,
+)
 
 from .helpers import PASSWORD, make_user, seed_catalog
 
@@ -153,14 +160,82 @@ class AccountTests(TestCase):
     def test_rarity_filter_and_pagination(self):
         self.client.force_login(self.user)
         response = self.client.get(reverse("collection"), {"rarete": "rare"})
-        self.assertEqual(len(response.context["creatures"]), 4)
+        self.assertEqual(len(response.context["creatures"]), 8)
         response = self.client.get(reverse("collection"), {"rarete": "invalid"})
-        self.assertEqual(len(response.context["creatures"]), 20)
+        self.assertEqual(len(response.context["creatures"]), 40)
+        self.assertEqual(response.context["selected_rarity"], "")
         Wallet.objects.filter(user=self.user).update(balance=30)
         for _ in range(21):
             perform_draw(self.user, uuid.uuid4())
         response = self.client.get(reverse("history"), {"page": "2"})
         self.assertEqual(len(response.context["page"]), 1)
+
+    def test_collection_progress_uses_full_catalog_even_when_filtered(self):
+        for creature in Creature.objects.all()[:20]:
+            OwnedCreature.objects.create(user=self.user, creature=creature)
+        self.client.force_login(self.user)
+        for query in [{}, {"rarete": "legendary"}]:
+            with self.subTest(query=query):
+                response = self.client.get(reverse("collection"), query)
+                self.assertEqual(len(response.context["progress_steps"]), 40)
+                self.assertEqual(sum(response.context["progress_steps"]), 20)
+                self.assertContains(response, 'aria-valuemax="40"')
+                self.assertContains(response, 'aria-valuenow="20"')
+                self.assertContains(response, 'class="is-discovered"', count=20)
+
+    def test_play_empty_balance_message_depends_on_daily_bonus(self):
+        self.client.force_login(self.user)
+        Wallet.objects.filter(user=self.user).update(balance=0)
+        response = self.client.get(reverse("play"))
+        self.assertContains(response, "Réclame ton bonus quotidien pour continuer")
+        claim_daily(self.user)
+        Wallet.objects.filter(user=self.user).update(balance=0)
+        response = self.client.get(reverse("play"))
+        self.assertContains(response, "Prochain bonus à minuit, heure de Paris.")
+        self.assertNotContains(response, "Réclame ton bonus quotidien pour continuer")
+
+    def test_play_unverified_account_explains_disabled_actions(self):
+        self.user.email_verified = False
+        self.user.save(update_fields=["email_verified"])
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("play"))
+        self.assertContains(response, "Vérifie ton adresse email pour ouvrir une capsule.")
+        self.assertContains(response, "Vérifie ton email pour recevoir le bonus")
+        self.assertNotContains(response, "Bonus reçu aujourd'hui")
+
+    def test_play_duplicate_heading_survives_reload(self):
+        creature = Creature.objects.get(slug="mousse")
+        with patch("game.services.choose_creature", return_value=creature):
+            perform_draw(self.user, uuid.uuid4())
+            perform_draw(self.user, uuid.uuid4())
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("play"))
+        self.assertContains(response, "Les retrouvailles font aussi plaisir.")
+        self.assertNotContains(response, "Un nouvel ami dans l'archipel.")
+
+    def test_draw_json_reports_current_state_after_last_credit_and_on_rejection(self):
+        self.client.force_login(self.user)
+        claim_daily(self.user)
+        Wallet.objects.filter(user=self.user).update(balance=1)
+        request_id = str(uuid.uuid4())
+        data = self.client.post(
+            reverse("draw"), {"request_id": request_id}, HTTP_ACCEPT="application/json"
+        ).json()
+        self.assertEqual(data["balance"], 0)
+        self.assertFalse(data["daily_available"])
+        self.assertTrue(data["email_verified"])
+        self.assertIn("Prochain bonus à minuit", data["draw_message"])
+        replay = self.client.post(
+            reverse("draw"), {"request_id": request_id}, HTTP_ACCEPT="application/json"
+        ).json()
+        self.assertEqual(data["id"], replay["id"])
+        self.assertEqual(Draw.objects.filter(user=self.user).count(), 1)
+        response = self.client.post(
+            reverse("draw"), {"request_id": uuid.uuid4()}, HTTP_ACCEPT="application/json"
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["balance"], 0)
+        self.assertIn("Prochain bonus à minuit", response.json()["draw_message"])
 
     def test_game_actions_require_post_and_login(self):
         for name in ["play", "collection", "history", "account", "draw", "daily"]:

@@ -1,7 +1,8 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
-from .models import User
+from .models import OwnedCreature, User
+from .progression import REFUGE_CAPACITY, REFUGE_DECORATIONS, REFUGE_THEMES
 
 
 class SignupForm(UserCreationForm):
@@ -55,3 +56,41 @@ class DeleteAccountForm(forms.Form):
         if not self.user.check_password(password):
             raise forms.ValidationError("Mot de passe incorrect.")
         return password
+
+
+class CompanionChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return f"{obj.creature.name} · {obj.creature.get_rarity_display()}"
+
+
+class RefugeForm(forms.Form):
+    name = forms.CharField(label="Nom du refuge", max_length=60)
+    theme = forms.ChoiceField(label="Ambiance")
+    decoration = forms.ChoiceField(label="Décoration")
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        collection = OwnedCreature.objects.filter(user=user).select_related("creature")
+        discovered = collection.count()
+        self.fields["theme"].choices = [
+            (value, label) for value, label, n in REFUGE_THEMES if discovered >= n
+        ]
+        self.fields["decoration"].choices = [
+            (value, label) for value, label, n in REFUGE_DECORATIONS if discovered >= n
+        ]
+        for position in range(1, REFUGE_CAPACITY + 1):
+            self.fields[f"slot_{position}"] = CompanionChoiceField(
+                queryset=collection.order_by("creature__number"),
+                label=f"Emplacement {position}",
+                required=False,
+                empty_label="Laisser libre",
+            )
+
+    def clean(self):
+        data = super().clean()
+        selected = [
+            data[f"slot_{i}"] for i in range(1, REFUGE_CAPACITY + 1) if data.get(f"slot_{i}")
+        ]
+        if len(selected) != len({item.pk for item in selected}):
+            raise forms.ValidationError("Chaque esprit peut occuper un seul emplacement.")
+        return data

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Mes objectifs · Lumen{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">CHAQUE PAS COMPTE</div><h1>Des rencontres qui t'attendent.</h1><p>Explore à ton rythme : ces trois récompenses sont garanties, en plus des capsules.</p></div><a class="button" href="{% url 'play' %}">Continuer l'exploration ↗</a></div>
+<div class="objective-grid">
+  {% for objective in objectives %}
+  <article class="objective-card {% if objective.claimed %}is-claimed{% elif objective.ready %}is-ready{% endif %}">
+    <div class="objective-topline"><span class="mini-label">ÉTAPE {{ forloop.counter|stringformat:'02d' }}</span><span class="objective-status">{% if objective.claimed %}Récompense reçue ✓{% elif objective.ready %}À réclamer ✦{% else %}En chemin{% endif %}</span></div>
+    <div class="objective-portrait">{% if objective.creature %}<img src="{% static objective.creature.image_path %}" alt="{{ objective.creature.name }}" width="220" height="220">{% else %}<span aria-hidden="true">✧</span>{% endif %}</div>
+    <h2>{{ objective.title }}</h2>
+    <p>Ouvre {{ objective.target }} capsules pour accueillir <strong>{{ objective.creature.name|default:'un esprit' }}</strong>.</p>
+    {% if objective.creature %}<span class="rarity {{ objective.creature.rarity }}">{{ objective.creature.get_rarity_display }}</span>{% endif %}
+    <div class="objective-progress-label"><span>Capsules ouvertes</span><strong>{{ objective.current }} / {{ objective.target }}</strong></div>
+    <progress class="objective-progress" value="{{ objective.current }}" max="{{ objective.target }}" aria-label="Progression de l'objectif {{ objective.title }}">{{ objective.current }} sur {{ objective.target }}</progress>
+    <form method="post" action="{% url 'objective_reward' objective.code %}">{% csrf_token %}<button class="button full {% if not objective.ready %}secondary{% endif %}" {% if not objective.ready or not objective.creature or not email_verified %}disabled{% endif %}>{% if objective.claimed %}Déjà dans ta collection{% elif not objective.creature %}Récompense indisponible{% elif not email_verified %}Vérifie ton email{% elif objective.ready %}Accueillir {{ objective.creature.name }} ↗{% else %}Encore {{ objective.remaining }} capsule{{ objective.remaining|pluralize }}{% endif %}</button></form>
+  </article>
+  {% endfor %}
+</div>
+<section class="gameplay-note"><span aria-hidden="true">✧</span><div><h2>Une promesse, pas un nouveau tirage.</h2><p>Chaque objectif offre un exemplaire de l'esprit annoncé, une seule fois et sans dépenser de crédit. Tes anciennes capsules comptent aussi. Si tu possèdes déjà cet esprit, son exemplaire supplémentaire contribue à débloquer ses apparences.</p></div></section>
+<div class="feature-links"><a href="{% url 'collection' %}" class="text-link">Personnaliser mes esprits →</a><a href="{% url 'refuge' %}" class="text-link">Préparer leur refuge →</a></div>
+{% endblock %}

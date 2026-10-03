@@ -4,6 +4,7 @@ from django.db import models, transaction
 from django.db.models.functions import Lower
 
 from .catalog import RARITIES
+from .progression import APPEARANCES, REFUGE_CAPACITY, REFUGE_DECORATIONS, REFUGE_THEMES
 
 
 class UserManager(BaseUserManager):
@@ -89,11 +90,78 @@ class OwnedCreature(models.Model):
     creature = models.ForeignKey(Creature, on_delete=models.PROTECT)
     count = models.PositiveIntegerField(default=1)
     discovered_at = models.DateTimeField(auto_now_add=True)
+    appearance = models.CharField(
+        max_length=12,
+        default="natural",
+        choices=[(value, label) for value, label, _ in APPEARANCES],
+    )
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["user", "creature"], name="owned_creature_unique"),
             models.CheckConstraint(condition=models.Q(count__gte=1), name="owned_count_positive"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(appearance="natural")
+                    | models.Q(appearance="glow", count__gte=2)
+                    | models.Q(appearance="starlight", count__gte=4)
+                ),
+                name="owned_appearance_unlocked",
+            ),
+        ]
+
+
+class ObjectiveClaim(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="objective_claims")
+    code = models.CharField(max_length=32)
+    creature = models.ForeignKey(Creature, on_delete=models.PROTECT)
+    claimed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "code"], name="objective_claim_once")
+        ]
+
+
+class Refuge(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="refuge")
+    name = models.CharField(max_length=60, default="Mon petit refuge")
+    theme = models.CharField(
+        max_length=12, default="meadow", choices=[(v, label) for v, label, _ in REFUGE_THEMES]
+    )
+    decoration = models.CharField(
+        max_length=12, default="none", choices=[(v, label) for v, label, _ in REFUGE_DECORATIONS]
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(theme__in=[v for v, _, _ in REFUGE_THEMES]),
+                name="refuge_theme_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(decoration__in=[v for v, _, _ in REFUGE_DECORATIONS]),
+                name="refuge_decoration_valid",
+            ),
+        ]
+
+
+class RefugeSlot(models.Model):
+    refuge = models.ForeignKey(Refuge, on_delete=models.CASCADE, related_name="slots")
+    position = models.PositiveSmallIntegerField()
+    companion = models.ForeignKey(
+        OwnedCreature, on_delete=models.CASCADE, related_name="refuge_slots"
+    )
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [
+            models.UniqueConstraint(fields=["refuge", "position"], name="refuge_position_unique"),
+            models.UniqueConstraint(fields=["refuge", "companion"], name="refuge_companion_unique"),
+            models.CheckConstraint(
+                condition=models.Q(position__gte=1, position__lte=REFUGE_CAPACITY),
+                name="refuge_position_valid",
+            ),
         ]
 
 
