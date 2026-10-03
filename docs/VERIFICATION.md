@@ -1,5 +1,42 @@
 # Vérification de la bêta — 30 septembre 2026
 
+## Playwright et PostHog — 3 octobre 2026
+
+- SDK PostHog Python 7.62.1 et dépendances verrouillés. Activation facultative par
+  clé de projet, endpoint EU par défaut ; le navigateur ne charge aucun SDK tiers.
+  La migration additive `0006` ajoute un choix de statistiques désactivé par défaut,
+  avec une valeur par défaut en base pour les instances précédentes.
+- Événements explicites après commit, propriétés limitées et identifiant HMAC
+  pseudonyme ; aucune adresse email, IP de joueur, URL ni nom du refuge envoyé.
+  Géolocalisation et profils désactivés. Révocation vérifiée avant envoi ; une
+  défaillance du prestataire ne remet pas en cause le tirage ou ses crédits.
+- **91 tests Django réussis sur PostgreSQL, aucun ignoré**, dont 14 tests PostHog :
+  choix facultatif, révocation, filtrage des données, rollback, rejeu, compte supprimé,
+  erreur du SDK et commande synthétique. Aucun événement réel envoyé pendant les tests.
+- **5 tests Playwright réussis sur Chromium et PostgreSQL depuis Windows** :
+  inscription puis confirmation email, trois capsules et récompense Sylve,
+  apparence sauvegardée et refuge conservé après rechargement, navigation à 390 et
+  1280 px sans débordement, activation puis retrait du choix des statistiques.
+  Absence d'erreur JavaScript contrôlée dans ces parcours. Emails et SDK simulés.
+- Playwright ajouté à la CI avec captures et traces en cas d'échec. Serveur et
+  configuration de test isolés ; la base `test_lumen_e2e` est distincte de la base
+  des tests Django. Les navigateurs et résultats sont exclus de Git et de Docker.
+- **6 tests JavaScript réussis**. Ruff, formatage, migrations sans changement en
+  attente et contrôle Django de production passent. Image Docker construite ;
+  collecte et compression des fichiers statiques réussies avec PostHog configuré
+  par une clé de validation, sans appel au prestataire.
+- Commande `posthog_test` et instructions Render documentées. La clé du projet réel,
+  la réception dans PostHog et le déploiement restent à configurer/vérifier ; aucun
+  commit, push ni déploiement réalisé pour cet ajout. Les rapports déjà transmis
+  ne sont pas supprimés automatiquement avec le compte : procédure support et
+  référence pseudonyme décrites dans l'interface et la documentation.
+- Base SQLite locale sauvegardée dans
+  `backups/before-analytics-20261003T193559Z.sqlite3` avant application des migrations
+  `0005` et `0006`. Aucune migration exécutée sur la base de production.
+- Chromium seul a été exécuté. Les autres navigateurs et le rendu sur un vrai
+  téléphone restent à vérifier ; le test de largeur ne constitue pas une validation
+  visuelle exhaustive de toutes les pages.
+
 ## Intégration Sentry — 3 octobre 2026
 
 - SDK Python Sentry 2.71.0 ajouté et verrouillé avec ses dépendances ; image Docker

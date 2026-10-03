@@ -17,6 +17,10 @@ services:
         value: "false"
       - key: SENTRY_ENVIRONMENT
         value: production
+      - key: POSTHOG_HOST
+        value: https://eu.i.posthog.com
+      - key: POSTHOG_ENVIRONMENT
+        value: production
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL

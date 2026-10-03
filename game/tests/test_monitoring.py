@@ -121,7 +121,7 @@ class MonitoringTests(SimpleTestCase):
         self.assertEqual(str(capture.call_args.args[0]), "Lumen Sentry configuration test")
         flush.assert_called_once_with(timeout=5)
         self.assertIn("event-test", output.getvalue())
-        self.assertIn("Sentry → Issues", output.getvalue())
+        self.assertIn("Sentry > Issues", output.getvalue())
 
     @override_settings(
         ROOT_URLCONF=__name__, ALLOWED_HOSTS=["testserver"], SITE_URL="https://lumen.invalid"

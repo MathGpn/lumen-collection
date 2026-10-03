@@ -35,6 +35,7 @@ class User(AbstractUser):
     email = models.EmailField("adresse email", unique=True)
     email_verified = models.BooleanField(default=False)
     verification_nonce = models.PositiveIntegerField(default=0)
+    analytics_consent = models.BooleanField(default=False, db_default=False)
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
     objects = UserManager()

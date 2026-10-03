@@ -13,6 +13,7 @@ def game_context(request):
         "operator_name": settings.OPERATOR_NAME,
         "operator_address": settings.OPERATOR_ADDRESS,
         "sentry_enabled": settings.SENTRY_ENABLED,
+        "posthog_enabled": settings.POSTHOG_ENABLED,
     }
     if request.user.is_authenticated:
         context.update(game_state(request.user))

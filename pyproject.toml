@@ -11,10 +11,15 @@ dependencies = [
   "gunicorn>=23,<24; sys_platform != 'win32'",
   "python-dotenv>=1.1,<2",
   "sentry-sdk>=2.35,<3",
+  "posthog>=7,<8",
 ]
 
 [dependency-groups]
-dev = ["ruff>=0.12,<1"]
+dev = [
+    "pytest-django>=4.14.0",
+    "pytest-playwright>=0.9.0",
+    "ruff>=0.12,<1",
+]
 
 [tool.ruff]
 target-version = "py312"
@@ -26,3 +31,8 @@ select = ["E", "F", "I"]
 
 [tool.ruff.lint.per-file-ignores]
 "tools/generate_art.py" = ["E501"] # SVG path markup is kept intact.
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.e2e_settings"
+testpaths = ["e2e"]
+addopts = "--tracing retain-on-failure --screenshot only-on-failure"

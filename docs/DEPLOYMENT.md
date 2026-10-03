@@ -99,6 +99,86 @@ Documentation : [logs Render](https://render.com/docs/logging),
 [déploiements Render](https://render.com/docs/deploys).
 SDK : [intégration Django](https://docs.sentry.io/platforms/python/integrations/django/).
 
+## Activer PostHog
+
+L'intégration Python utilise des événements explicites envoyés par Django. Elle
+reste inactive sans clé et n'envoie les actions que pour les joueurs ayant coché
+leur autorisation facultative. Les comptes existants restent désactivés après la
+migration additive `0006_user_analytics_consent`, appliquée au démarrage Render.
+
+1. Créer un projet PostHog, en région **EU** si c'est la région souhaitée. Copier
+   sa **Project API key**, pas une clé personnelle d'administration.
+2. Dans **Render → service → Environment**, ajouter :
+
+   | Variable | Valeur |
+   | --- | --- |
+   | `POSTHOG_PROJECT_API_KEY` | Clé du projet, conservée dans Environment |
+   | `POSTHOG_HOST` | `https://eu.i.posthog.com` pour un projet EU |
+   | `POSTHOG_ENVIRONMENT` | `production` |
+
+   Pour un projet US, utiliser `https://us.i.posthog.com`. La région du projet
+   détermine l'endpoint ; changer seulement la variable ne déplace pas les données.
+   Le Blueprint fournit l'endpoint EU et l'environnement, mais la clé reste à
+   ajouter manuellement. Ces variables peuvent aussi être placées dans le `.env`
+   local ignoré par Git, avec l'environnement `development`.
+3. Pousser le code, attendre les tests Django et Playwright de la CI, puis vérifier
+   que le bon commit est **Live** sur Render. La clé reste côté serveur.
+4. Depuis un poste de confiance configuré avec la clé et l'endpoint du projet,
+   exécuter `uv run python manage.py posthog_test`. La commande soumet uniquement
+   `analytics_configuration_test` avec une identité de test, puis vide la file du SDK.
+   Vérifier l'événement dans **Activity** et son environnement : l'identifiant
+   affiché ne prouve pas sa réception. Aucune connexion à Neon n'est nécessaire.
+5. Sur le jeu déployé, activer le choix dans **Mon compte**, ouvrir une capsule et
+   vérifier `capsule_opened`. Retirer l'autorisation et vérifier que les prochaines
+   actions ne sont plus envoyées.
+
+### Événements disponibles
+
+Chaque événement porte `environment` et un identifiant dérivé du compte avec un
+HMAC utilisant la clé Django stable. Les profils de personnes et la géolocalisation
+du SDK sont désactivés. Aucune adresse email, IP du joueur, URL, token, donnée de
+formulaire ni nom du refuge n'est transmis par l'application.
+
+| Événement | Propriétés de jeu |
+| --- | --- |
+| `account_created`, `email_verified`, `player_logged_in` | Aucune |
+| `game_viewed`, `collection_viewed`, `objectives_viewed`, `refuge_viewed` | Aucune |
+| `capsule_opened` | `rarity`, `new_discovery` |
+| `daily_bonus_claimed` | Aucune |
+| `objective_claimed` | `objective` |
+| `appearance_selected` | `appearance` |
+| `refuge_saved` | `theme`, `decoration`, `companions_count` |
+
+Les événements liés à une écriture partent après validation de la transaction.
+Un tirage annulé ou rejoué n'ajoute pas d'événement ; le bonus et les récompenses
+déjà réclamés non plus. L'envoi est asynchrone et reste au mieux : une indisponibilité
+du prestataire ou une file pleine peut faire perdre des événements, sans interrompre
+le jeu. Le journal de crédits PostgreSQL reste la source pour les soldes.
+
+Dans PostHog, créer par exemple un entonnoir `account_created → email_verified →
+capsule_opened`, une mesure du retour à 7 jours sur `capsule_opened` et une comparaison
+de l'usage des objectifs et du refuge. Ces graphiques concernent les joueurs ayant
+autorisé le suivi ; une autorisation tardive ne recrée pas leurs anciennes actions.
+Filtrer `environment=production` et exclure l'événement de configuration.
+
+### Choix et conservation
+
+L'inscription présente une case facultative non cochée ; **Mon compte** permet de
+modifier le choix. Aucun script navigateur, autocapture ni replay de session n'est
+installé. Retirer l'autorisation arrête les prochains envois, sans effacer les
+rapports déjà transmis. Leur suppression chez PostHog n'est pas automatique lors
+de la suppression du compte Lumen : le joueur peut contacter le support avec la
+référence pseudonyme affichée dans son compte, à copier avant suppression.
+
+Configurer la durée de conservation dans le projet PostHog et traiter ces demandes
+depuis le projet avec la référence fournie. La page de confidentialité décrit ce
+fonctionnement lorsque PostHog est actif. Pour arrêter globalement les envois,
+vider `POSTHOG_PROJECT_API_KEY` et redéployer. Garder `SECRET_KEY` stable : sa rotation
+change les identifiants statistiques.
+
+Documentation : [SDK Python PostHog](https://posthog.com/docs/libraries/python),
+[tests Playwright Python](https://playwright.dev/python/docs/test-runners).
+
 ## Sauvegarde et restauration
 
 Les offres gratuites ne remplacent pas une sauvegarde indépendante. Installer les outils PostgreSQL 17 ou ultérieurs sur un poste de confiance. Conserver les exports chiffrés, à accès limité, avec une rétention documentée, par exemple 7 jours pour cette bêta.

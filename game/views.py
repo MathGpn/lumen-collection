@@ -16,8 +16,15 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from .analytics import analytics_id, track
 from .catalog import RARITIES
-from .forms import DeleteAccountForm, EmailAuthenticationForm, RefugeForm, SignupForm
+from .forms import (
+    AnalyticsConsentForm,
+    DeleteAccountForm,
+    EmailAuthenticationForm,
+    RefugeForm,
+    SignupForm,
+)
 from .gameplay import claim_objective, objective_cards, save_refuge, set_appearance
 from .models import Creature, CreditMovement, Draw, Refuge, User
 from .progression import (
@@ -90,6 +97,7 @@ def signup(request):
                 form.add_error("email", "Cette adresse est déjà utilisée.")
             else:
                 login(request, user)
+                track(user.pk, "account_created", identity=user.pk)
                 deliver_verification(request, user)
                 return redirect("play")
     return render(request, "game/auth.html", {"form": form, "mode": "signup"})
@@ -100,6 +108,11 @@ class EmailLoginView(LoginView):
     template_name = "game/auth.html"
     extra_context = {"mode": "login"}
     redirect_authenticated_user = True
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        track(self.request.user.pk, "player_logged_in")
+        return response
 
     def post(self, request, *args, **kwargs):
         identity = request.POST.get("username", "").strip().lower()[:254]
@@ -165,6 +178,7 @@ def resend_verification(request):
 
 @login_required
 def play(request):
+    track(request.user.pk, "game_viewed")
     latest = request.user.draws.select_related("creature").first()
     total_draws = request.user.draws.count()
     objectives = objective_cards(request.user, total_draws)
@@ -260,6 +274,7 @@ def daily(request):
 
 @login_required
 def collection(request):
+    track(request.user.pk, "collection_viewed")
     rarity = request.GET.get("rarete", "")
     if rarity not in {r for r, _, _ in RARITIES}:
         rarity = ""
@@ -288,6 +303,7 @@ def collection(request):
 
 @login_required
 def objectives(request):
+    track(request.user.pk, "objectives_viewed")
     return render(request, "game/objectives.html", {"objectives": objective_cards(request.user)})
 
 
@@ -324,6 +340,8 @@ def appearance(request, creature_id):
 
 @login_required
 def refuge(request):
+    if request.method == "GET":
+        track(request.user.pk, "refuge_viewed")
     home = Refuge.objects.filter(user=request.user).first() or Refuge(user=request.user)
     slots = (
         {slot.position: slot for slot in home.slots.select_related("companion__creature")}
@@ -402,7 +420,33 @@ def account(request):
                         "Ton compte et toutes les données de ta collection ont été supprimés.",
                     )
                     return redirect("home")
-    return render(request, "game/account.html", {"form": form})
+    return render(
+        request,
+        "game/account.html",
+        {
+            "form": form,
+            "analytics_form": AnalyticsConsentForm(
+                initial={"analytics_consent": request.user.analytics_consent}
+            ),
+            "analytics_reference": analytics_id(request.user.pk)
+            if settings.POSTHOG_ENABLED or request.user.analytics_consent
+            else "",
+        },
+    )
+
+
+@login_required
+@require_POST
+def analytics_preferences(request):
+    form = AnalyticsConsentForm(request.POST)
+    if form.is_valid():
+        consent = form.cleaned_data["analytics_consent"]
+        if consent and not settings.POSTHOG_ENABLED:
+            messages.error(request, "Les statistiques facultatives ne sont pas activées.")
+        else:
+            User.objects.filter(pk=request.user.pk).update(analytics_consent=consent)
+            messages.success(request, "Ton choix concernant les statistiques est enregistré.")
+    return redirect("account")
 
 
 def rules(request):

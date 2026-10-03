@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.db.models import F
 
+from .analytics import track
 from .models import Creature, ObjectiveClaim, OwnedCreature, Refuge, RefugeSlot
 from .progression import (
     APPEARANCES,
@@ -55,6 +56,7 @@ def claim_objective(user, code):
         owned.count = F("count") + 1
         owned.save(update_fields=["count"])
     claim = ObjectiveClaim.objects.create(user=user, code=code, creature=creature)
+    track(user.pk, "objective_claimed", {"objective": code}, identity=claim.pk)
     return claim, True
 
 
@@ -70,6 +72,7 @@ def set_appearance(user, creature_id, appearance):
         raise GameError("Cette apparence n'est pas encore débloquée.")
     owned.appearance = appearance
     owned.save(update_fields=["appearance"])
+    track(user.pk, "appearance_selected", {"appearance": appearance})
     return owned
 
 
@@ -100,5 +103,14 @@ def save_refuge(user, name, theme, decoration, companion_ids):
         RefugeSlot(refuge=refuge, position=position, companion=collection[pk])
         for position, pk in enumerate(companion_ids, 1)
         if pk is not None
+    )
+    track(
+        user.pk,
+        "refuge_saved",
+        {
+            "theme": theme,
+            "decoration": decoration,
+            "companions_count": len(selected),
+        },
     )
     return refuge

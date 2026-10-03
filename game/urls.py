@@ -17,6 +17,7 @@ urlpatterns = [
     path("regles/", views.rules, name="rules"),
     path("confidentialite/", views.privacy, name="privacy"),
     path("compte/", views.account, name="account"),
+    path("compte/statistiques/", views.analytics_preferences, name="analytics_preferences"),
     path("compte/inscription/", views.signup, name="signup"),
     path("compte/connexion/", views.EmailLoginView.as_view(), name="login"),
     path("compte/deconnexion/", auth_views.LogoutView.as_view(), name="logout"),

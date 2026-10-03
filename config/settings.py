@@ -157,3 +157,10 @@ SENTRY_ENABLED = bool(SENTRY_DSN)
 SENTRY_ENVIRONMENT = os.getenv("SENTRY_ENVIRONMENT", "development" if DEBUG else "production")
 SENTRY_RELEASE = os.getenv("SENTRY_RELEASE") or os.getenv("RENDER_GIT_COMMIT") or None
 configure_sentry(SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_RELEASE)
+
+POSTHOG_PROJECT_API_KEY = os.getenv("POSTHOG_PROJECT_API_KEY", "").strip()
+POSTHOG_HOST = os.getenv("POSTHOG_HOST", "https://eu.i.posthog.com").rstrip("/")
+POSTHOG_ENABLED = bool(POSTHOG_PROJECT_API_KEY)
+POSTHOG_ENVIRONMENT = os.getenv("POSTHOG_ENVIRONMENT", "development" if DEBUG else "production")
+if POSTHOG_ENABLED and POSTHOG_HOST not in {"https://eu.i.posthog.com", "https://us.i.posthog.com"}:
+    raise ImproperlyConfigured("POSTHOG_HOST doit être l'endpoint d'ingestion UE ou US de PostHog.")

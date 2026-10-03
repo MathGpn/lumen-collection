@@ -1,0 +1,6 @@
+{% if posthog_enabled %}
+<h2>Statistiques d'utilisation facultatives</h2>
+<p>Avec ton autorisation, PostHog reçoit certains événements de jeu : création et connexion du compte, vérification de l'email, consultation des pages du jeu, capsules ouvertes, bonus, récompenses d'objectifs, apparences et aménagement du refuge. Ils permettent de comprendre l'utilisation du jeu et le retour des joueurs au fil des jours.</p>
+<p>Un identifiant pseudonyme relie ces événements. L'application n'envoie ni ton email, ni ton adresse IP, ni les noms que tu saisis, ni les contenus des formulaires ou des liens de connexion. Aucun script PostHog n'est chargé dans ton navigateur, aucun cookie supplémentaire ni enregistrement de session n'est ajouté.</p>
+<p>Ce suivi repose sur ton autorisation facultative, non cochée par défaut. Tu peux la retirer depuis ton compte ; le jeu reste accessible. Le retrait arrête l'envoi des prochains événements. Les rapports déjà transmis sont conservés selon la durée configurée dans le projet PostHog ; pour demander leur suppression, contacte le support avec la référence statistique affichée dans ton compte. La suppression du compte efface les données de jeu de Lumen ; le traitement des rapports chez PostHog fait l'objet de cette demande distincte.</p>
+{% endif %}

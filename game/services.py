@@ -10,6 +10,7 @@ from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 
+from .analytics import track
 from .catalog import RARITIES
 from .models import Creature, CreditMovement, Draw, OwnedCreature, RateBucket, User, Wallet
 
@@ -94,6 +95,12 @@ def perform_draw(user, request_id):
     wallet.balance -= 1
     wallet.save(update_fields=["balance"])
     CreditMovement.objects.create(wallet=wallet, kind="draw", amount=-1, draw=draw)
+    track(
+        user.pk,
+        "capsule_opened",
+        {"rarity": creature.rarity, "new_discovery": created},
+        identity=draw.pk,
+    )
     return draw, wallet.balance
 
 
@@ -106,6 +113,7 @@ def claim_daily(user):
     CreditMovement.objects.create(wallet=wallet, kind="daily", amount=3, grant_date=today)
     wallet.balance += 3
     wallet.save(update_fields=["balance"])
+    track(user.pk, "daily_bonus_claimed", identity=today.isoformat())
     return True, wallet.balance
 
 
@@ -152,4 +160,5 @@ def verify_email(token):
     user.email_verified = True
     user.verification_nonce += 1
     user.save(update_fields=["email_verified", "verification_nonce"])
+    track(user.pk, "email_verified", identity=user.pk)
     return user

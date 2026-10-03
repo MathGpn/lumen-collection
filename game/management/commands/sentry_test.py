@@ -15,4 +15,4 @@ class Command(BaseCommand):
             raise CommandError("Le SDK n'a pas accepté l'événement de test.")
         self.stdout.write(f"Événement de test : {event_id}")
         self.stdout.write(f"Environnement : {settings.SENTRY_ENVIRONMENT}")
-        self.stdout.write("Vérifier sa réception dans Sentry → Issues.")
+        self.stdout.write("Vérifier sa réception dans Sentry > Issues.")

@@ -1,0 +1,13 @@
+{% if posthog_enabled or user.analytics_consent %}
+<section class="form-panel analytics-preferences">
+  <h2>Statistiques facultatives</h2>
+  <p>Tu peux nous aider à comprendre quelles parties du jeu plaisent aux joueurs. Si tu l'autorises, PostHog reçoit tes actions de jeu avec un identifiant pseudonyme, sans ton email ni le nom de ton refuge. Ton choix n'affecte pas ta collection.</p>
+  <form method="post" action="{% url 'analytics_preferences' %}">
+    {% csrf_token %}
+    <label>{{ analytics_form.analytics_consent }} {{ analytics_form.analytics_consent.label }}</label>
+    <p class="tiny">Tu peux retirer ton autorisation ici à tout moment. <a href="{% url 'privacy' %}">En savoir plus</a>.</p>
+    <button class="button secondary">Enregistrer mon choix</button>
+  </form>
+  {% if analytics_reference %}<details><summary>Ma référence pour les statistiques</summary><p class="tiny">Pour une demande de suppression des rapports déjà envoyés, indique cette référence au contact support :</p><code>{{ analytics_reference }}</code></details>{% endif %}
+</section>
+{% endif %}

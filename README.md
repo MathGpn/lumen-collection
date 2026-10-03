@@ -32,7 +32,10 @@ SQLite est disponible **uniquement pour le développement**. Pour tester les ver
 
 ```powershell
 uv run python manage.py createsuperuser
+$env:SENTRY_DSN = ""  # tests : aucune erreur envoyée au projet réel
+$env:POSTHOG_PROJECT_API_KEY = ""
 uv run python manage.py test --verbosity 2
+Remove-Item Env:SENTRY_DSN, Env:POSTHOG_PROJECT_API_KEY  # relire .env aux prochains lancements
 uv run ruff check .
 uv run ruff format --check .
 uv run python manage.py makemigrations --check --dry-run
@@ -48,6 +51,42 @@ dans Render et `SENTRY_ENVIRONMENT=production`. Le commit déployé est associé
 erreurs automatiquement. Sans DSN, aucun événement n'est envoyé. La commande
 `uv run python manage.py sentry_test` permet une vérification sans interrompre le jeu.
 Voir le [guide de déploiement](docs/DEPLOYMENT.md#activer-sentry).
+
+### Tests navigateur avec Playwright
+
+Installer Chromium une fois, puis lancer les parcours depuis PowerShell :
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location) '.tools\playwright'
+uv run playwright install chromium
+uv run pytest e2e --browser chromium
+```
+
+Conserver la même variable lors des exécutions suivantes. Sous Linux, utiliser
+`uv run playwright install --with-deps chromium`. Les tests démarrent leur propre
+serveur Django : inscription et confirmation email, capsules, récompense, apparence,
+refuge, navigation à 390/1280 px et choix des statistiques. Les emails sont simulés
+et les intégrations Sentry/PostHog désactivées ou remplacées par un client de test.
+Avec un `DATABASE_URL` PostgreSQL **local**, une base séparée `test_lumen_e2e` est
+créée puis supprimée ; utiliser un compte local autorisé à créer des bases.
+
+La CI exécute également ces parcours sur Chromium. Les traces et captures d'un échec
+sont conservées dans `test-results/` et téléchargeables dans les artefacts GitHub
+pendant 7 jours. Lire une trace avec `uv run playwright show-trace chemin/trace.zip`.
+
+### Statistiques facultatives avec PostHog
+
+Renseigner `POSTHOG_PROJECT_API_KEY`, `POSTHOG_HOST` (UE par défaut) et
+`POSTHOG_ENVIRONMENT`. Sans clé, l'intégration reste désactivée. Chaque joueur doit
+ensuite autoriser les statistiques à l'inscription ou dans **Mon compte** ; le choix
+est désactivé par défaut, y compris pour les comptes existants, et reste révocable.
+
+Les événements sont envoyés par Django avec un identifiant pseudonyme et des
+propriétés limitées. Aucun script, cookie analytique ni enregistrement de session
+n'est ajouté au navigateur. Un problème PostHog n'annule pas une action de jeu.
+Pour envoyer un événement synthétique : `uv run python manage.py posthog_test`.
+Voir les variables Render, les événements et la suppression des rapports dans le
+[guide PostHog](docs/DEPLOYMENT.md#activer-posthog).
 
 ## Règles
 

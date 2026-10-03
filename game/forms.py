@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
 from .models import OwnedCreature, User
@@ -10,6 +11,19 @@ class SignupForm(UserCreationForm):
         label="Adresse email", widget=forms.EmailInput(attrs={"autocomplete": "email"})
     )
     adult = forms.BooleanField(label="J'ai au moins 18 ans et j'accepte les règles du jeu.")
+    analytics_consent = forms.BooleanField(
+        required=False,
+        label="J'autorise les statistiques d'utilisation facultatives pour améliorer le jeu.",
+        help_text=(
+            "PostHog reçoit des actions de jeu avec un identifiant pseudonyme, "
+            "sans ton email. Tu peux changer ce choix dans ton compte."
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not settings.POSTHOG_ENABLED:
+            self.fields.pop("analytics_consent")
 
     class Meta:
         model = User
@@ -26,7 +40,18 @@ class SignupForm(UserCreationForm):
     def save(self, commit=True):
         if not commit:
             return super().save(commit=False)
-        return User.objects.create_user(self.cleaned_data["email"], self.cleaned_data["password1"])
+        return User.objects.create_user(
+            self.cleaned_data["email"],
+            self.cleaned_data["password1"],
+            analytics_consent=self.cleaned_data.get("analytics_consent", False),
+        )
+
+
+class AnalyticsConsentForm(forms.Form):
+    analytics_consent = forms.BooleanField(
+        required=False,
+        label="Autoriser les statistiques d'utilisation facultatives",
+    )
 
 
 class EmailAuthenticationForm(AuthenticationForm):

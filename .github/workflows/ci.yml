@@ -26,6 +26,8 @@ jobs:
       SECRET_KEY: ci-only-secret-abcdefghijklmnopqrstuvwxyz-0123456789-not-for-production
       ALLOWED_HOSTS: localhost,127.0.0.1,testserver
       DATABASE_URL: postgres://lumen:ci-only-password@localhost:5432/lumen
+      SENTRY_DSN: ""
+      POSTHOG_PROJECT_API_KEY: ""
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
@@ -37,6 +39,18 @@ jobs:
       - run: uv run python manage.py makemigrations --check --dry-run
       - run: uv run python manage.py test --verbosity 2
       - run: node --test game/tests/test_app.cjs
+      - name: Install test browser
+        run: uv run playwright install --with-deps chromium
+      - name: Browser journeys
+        run: uv run pytest e2e --browser chromium
+      - name: Browser failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: playwright-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Production static build and configuration check
         env:
           DEBUG: "false"
