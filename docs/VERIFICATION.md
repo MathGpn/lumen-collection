@@ -1,5 +1,24 @@
 # Vérification de la bêta — 30 septembre 2026
 
+## Compatibilité du déploiement et logs — 3 octobre 2026
+
+- L'erreur `game_ownedcreature.appearance` a été reproduite avec le modèle
+  historique de la migration `0003` sur le nouveau schéma. La migration additive
+  `0005` maintient désormais la valeur par défaut `natural` dans la base, pour les
+  anciennes instances encore actives pendant la bascule Render. Le test échoue
+  avant le correctif et passe après, y compris sur PostgreSQL.
+- **68 tests Django réussis sur PostgreSQL, aucun ignoré**. Ils couvrent aussi
+  l'annulation complète d'un tirage lorsque l'écriture comptable échoue.
+- Logs Django horodatés, avec niveau et nom du logger ; propagation configurée
+  pour éviter un deuxième passage des erreurs Django dans le handler racine.
+  Le script Render affiche le commit au démarrage.
+- Ruff, formatage, absence de migration manquante, syntaxe Bash du script Render
+  et `check --deploy --fail-level WARNING` vérifiés. La configuration de production
+  utilise des variables temporaires de validation, sans appel externe.
+- Le correctif reste local : aucun commit, push ni déploiement Render effectué.
+  L'URL publique et le commit actuellement Live ne sont pas encore disponibles
+  pour vérifier l'instance qui sert réellement le jeu.
+
 ## Objectifs, apparences et refuge — 3 octobre 2026
 
 - Trois récompenses fixes : Sylve à 3 capsules, Ondine à 12, Hélios à 40. Les tirages

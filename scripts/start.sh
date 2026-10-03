@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+printf 'Starting Lumen commit=%s\n' "${RENDER_GIT_COMMIT:-local}"
 # Free Render services do not support pre-deploy commands. One beta instance only.
 uv run --no-sync python manage.py migrate --noinput
 uv run --no-sync python manage.py cleanup_rates

@@ -93,6 +93,8 @@ class OwnedCreature(models.Model):
     appearance = models.CharField(
         max_length=12,
         default="natural",
+        # Older instances can still insert rows while Render switches deployments.
+        db_default="natural",
         choices=[(value, label) for value, label, _ in APPEARANCES],
     )
 

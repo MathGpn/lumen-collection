@@ -27,6 +27,39 @@ Le service gratuit se met en veille après 15 minutes sans activité. Une remise
 - Suppression d'un compte de test : données actives associées retirées.
 - `/suivi/` réservé au staff ; journaux d'erreurs visibles dans Render. Les logs d'accès Gunicorn sont désactivés pour éviter d'y enregistrer des liens contenant des tokens. Configurer également les logs d'accès de l'hébergeur.
 
+## Suivre les erreurs et la version déployée
+
+Dans le service Render, ouvrir **Logs**, puis sélectionner **Live tail** pour suivre
+les nouvelles lignes pendant un test. Rechercher `level:error`, `IntegrityError`
+ou `Internal Server Error`. Pour cet incident, rechercher `appearance` ; chaque
+trace complète contient normalement le chemin et la cause finale de l'erreur.
+Élargir la période si l'incident est ancien. Les anciens logs restent visibles
+après un correctif : vérifier l'heure et l'instance, puis refaire un tirage.
+
+Les logs Django incluent heure, niveau et nom du logger, avec un seul passage
+par le handler console. Le script Render affiche `Starting Lumen commit=<SHA>`.
+Dans **Deploys**, vérifier aussi que le commit attendu est **Live** ; une CI verte
+ou un build réussi ne prouvent pas que la nouvelle instance reçoit le trafic.
+Si nécessaire : **Manual Deploy → Deploy latest commit**. **Restart service**
+redémarre le commit déjà déployé.
+
+La migration `0005_ownedcreature_appearance_db_default` conserve `natural` comme
+valeur par défaut dans PostgreSQL. Elle permet à une instance antérieure à
+l'ajout des apparences de créer une créature pendant la bascule de déploiement.
+Les migrations déjà appliquées restent intactes. Ne pas supprimer la colonne,
+revenir à une ancienne migration ni désactiver sa contrainte pour dépanner.
+Un tirage qui échoue dans `perform_draw` est annulé par sa transaction, sans
+débit du portefeuille ni mouvement de crédit persistant.
+
+Pour recevoir des alertes automatiques sur les exceptions, une intégration Sentry
+pour Django est une étape supplémentaire à configurer. Un moniteur externe de
+`/health/` complète ce suivi pour l'indisponibilité du service et de la base ;
+il ne valide pas le fonctionnement d'un tirage. Aucune intégration externe
+de monitoring n'est activée dans cette version.
+
+Documentation : [logs Render](https://render.com/docs/logging),
+[déploiements Render](https://render.com/docs/deploys).
+
 ## Sauvegarde et restauration
 
 Les offres gratuites ne remplacent pas une sauvegarde indépendante. Installer les outils PostgreSQL 17 ou ultérieurs sur un poste de confiance. Conserver les exports chiffrés, à accès limité, avec une rétention documentée, par exemple 7 jours pour cette bêta.
