@@ -1,0 +1,12 @@
+apiVersion: 1
+providers:
+  - name: Lumen
+    orgId: 1
+    folder: Lumen
+    type: file
+    disableDeletion: false
+    editable: false
+    # Polling (>10s) also detects edits on Windows Docker bind mounts.
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

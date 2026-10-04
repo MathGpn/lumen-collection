@@ -15,6 +15,17 @@ les données persistent dans un volume et les emails de vérification apparaisse
 `docker compose logs -f web`. Aucune copie de `.env` n'est nécessaire.
 Voir le [guide Docker](docs/DOCKER.md) pour les commandes d'administration, les tests et le port.
 
+Pour ajouter Grafana, OpenTelemetry, Prometheus, Tempo et Loki :
+
+```powershell
+docker compose -f compose.yaml -f compose.observability.yaml up --build -d --wait
+```
+
+Grafana : `http://localhost:3000`, compte local `admin / lumen-local-only`.
+Sources et tableau de bord **Lumen · Observabilité** sont préconfigurés : métriques HTTP,
+traces HTTP/SQL et logs corrélés. Voir le [guide d'observabilité](docs/OBSERVABILITY.md)
+pour vérifier l'ingestion, les ports, la conservation et l'activation sur Render.
+
 ### Sans Docker
 
 Installer [uv](https://docs.astral.sh/uv/getting-started/installation/), puis depuis le dossier du projet :
@@ -32,8 +43,8 @@ SQLite est disponible **uniquement pour le développement**. Pour tester les ver
 
 ```powershell
 uv run python manage.py createsuperuser
-$env:SENTRY_DSN = ""  # tests : aucune erreur envoyée au projet réel
-$env:POSTHOG_PROJECT_API_KEY = ""
+$env:SENTRY_DSN = " "  # espace : désactive aussi le DSN chargé depuis .env sous Windows
+$env:POSTHOG_PROJECT_API_KEY = " "
 uv run python manage.py test --verbosity 2
 Remove-Item Env:SENTRY_DSN, Env:POSTHOG_PROJECT_API_KEY  # relire .env aux prochains lancements
 uv run ruff check .

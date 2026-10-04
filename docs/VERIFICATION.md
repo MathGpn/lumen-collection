@@ -1,5 +1,47 @@
 # Vérification de la bêta — 30 septembre 2026
 
+## Observabilité — 4 octobre 2026
+
+- SDK OpenTelemetry Python 1.45.0 et exporteurs HTTP verrouillés. Initialisation
+  dans les processus de service, activation facultative par `OTEL_ENABLED`.
+  Traces HTTP et timings SQL sans requêtes ni paramètres SQL, métriques par worker,
+  logs HTTP corrélés et résumé des logs Python sans messages libres ni extras.
+- Compose optionnel avec Grafana 13.2.3, Collector Contrib 0.161.0, Prometheus 3.15.0,
+  Tempo 3.1.0 et Loki 3.7.8 : images téléchargées et services effectivement démarrés.
+  Quatre volumes persistants, rétention de 7 jours, ports publiés sur la boucle locale.
+- Test de bout en bout : endpoints disponibles, métriques des **deux workers**
+  présentes dans Prometheus, log Loki et trace Tempo de la même requête, avec span
+  enfant `DB SELECT`. Les paramètres de requête synthétiques ne sont pas exportés.
+- **104 tests Django réussis sur PostgreSQL, aucun ignoré**, dont 11 nouveaux tests
+  d'observabilité : opt-in, exclusion des sondes/fichiers statiques, routes sans tokens,
+  cardinalité des 404/méthodes, corrélation, 500 sans texte d'exception, filtrage des
+  logs, spans SQL et erreurs, échantillonnage et initialisation par processus.
+- Ruff et formatage passent. Configurations Collector et Prometheus validées par
+  leurs outils natifs. Les trois sources Grafana passent leurs healthchecks API ;
+  les requêtes des dix panneaux retournent HTTP 200 avec des données.
+  Exemplaires Prometheus reçus avec identifiants de trace et lien Loki → Tempo validé.
+  Le contrôle `check --deploy --fail-level WARNING` passe avec des variables de test.
+- Collecteur arrêté temporairement : trois GET sur `/regles/` répondent HTTP 200
+  en 20 à 142 ms ; collecteur remis en service automatiquement après le test.
+- Aucun navigateur connecté disponible pour vérifier le rendu visuel. Aucun
+  déploiement Render, commit ou push effectué ; production documentée mais inactive.
+
+## Diagnostic de l'envoi PostHog — 3 octobre 2026
+
+- La commande `posthog_test` utilise désormais un client synchrone et attend la
+  réponse HTTP. Elle échoue si le SDK retourne un refus d'envoi, au lieu d'afficher
+  un identifiant simplement mis en file. Le jeu conserve son envoi asynchrone.
+- Les logs de livraison ajoutent type d'erreur et statut HTTP sans réponse du
+  prestataire ni clé. Un événement refusé par la file produit également un warning.
+- **16 tests PostHog réussis sur PostgreSQL**, dont un refus HTTP 401 simulé dans
+  le vrai SDK. Ruff et formatage passent.
+- Test réel accepté par l'endpoint `https://eu.i.posthog.com` avec la configuration
+  locale : `5184e066-7c55-4e86-8542-eaab0b13fc42`, environnement `development`.
+  Son affichage dans Activity et les variables du service Render restent à vérifier.
+- Documentation du consentement et des filtres Activity complétée. Sous PowerShell,
+  utiliser un espace pour désactiver les variables Sentry/PostHog pendant les tests :
+  une chaîne vide peut retirer la variable, laissant alors `.env` la réintroduire.
+
 ## Playwright et PostHog — 3 octobre 2026
 
 - SDK PostHog Python 7.62.1 et dépendances verrouillés. Activation facultative par
