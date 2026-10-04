@@ -28,7 +28,6 @@ jobs:
       DATABASE_URL: postgres://lumen:ci-only-password@localhost:5432/lumen
       SENTRY_DSN: ""
       POSTHOG_PROJECT_API_KEY: ""
-      OTEL_ENABLED: "false"
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0

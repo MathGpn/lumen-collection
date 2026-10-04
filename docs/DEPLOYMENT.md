@@ -1,10 +1,5 @@
 # Publier Lumen sur Render et Neon
 
-Pour le suivi opérationnel par OpenTelemetry (métriques Prometheus, traces Tempo,
-logs Loki et consultation Grafana), voir le [guide d'observabilité](OBSERVABILITY.md#production--render).
-L'instrumentation est désactivée par défaut ; la stack Compose est locale et un
-collecteur hébergé séparément est nécessaire pour recevoir les données de Render.
-
 ## Préparer les comptes
 
 1. Dans Neon, créer un projet PostgreSQL en région européenne. Copier l'URL de connexion avec `sslmode=require` dans les secrets Render, jamais dans Git. Pour les migrations et les sauvegardes, conserver aussi l'URL directe, sans pooler.

@@ -18,17 +18,6 @@ sans effacer les comptes et collections. Les données de l'ancienne base SQLite 
 l'ordinateur ne sont pas importées automatiquement ; Docker utilise une base séparée.
 Les fichiers `.env`, sauvegardes et bases locales sont exclus de l'image.
 
-## Ajouter l'observabilité
-
-```powershell
-docker compose -f compose.yaml -f compose.observability.yaml up --build -d --wait
-docker compose -f compose.yaml -f compose.observability.yaml exec -T web python tools/check_observability.py
-```
-
-Grafana est disponible sur `http://localhost:3000` avec `admin / lumen-local-only`.
-Le [guide d'observabilité](OBSERVABILITY.md) détaille métriques, traces, logs,
-sources préconfigurées, stockage et dépannage.
-
 ## Créer et vérifier son compte
 
 Les emails sont affichés dans les logs, sans compte Resend ni boîte mail externe :

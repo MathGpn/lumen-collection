@@ -25,5 +25,5 @@ RUN sed -i 's/\r$//' scripts/docker-entrypoint.sh \
     && chown app:app /app/staticfiles
 USER app
 EXPOSE 8000
-ENTRYPOINT ["python", "/app/tools/run_with_logs.py", "/app/scripts/docker-entrypoint.sh"]
+ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "2", "--timeout", "45", "--access-logfile", "-", "--error-logfile", "-"]

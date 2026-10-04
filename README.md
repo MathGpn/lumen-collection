@@ -15,19 +15,6 @@ les données persistent dans un volume et les emails de vérification apparaisse
 `docker compose logs -f web`. Aucune copie de `.env` n'est nécessaire.
 Voir le [guide Docker](docs/DOCKER.md) pour les commandes d'administration, les tests et le port.
 
-Pour ajouter Grafana, OpenTelemetry, Prometheus, Tempo et Loki :
-
-```powershell
-docker compose -f compose.yaml -f compose.observability.yaml up --build -d --wait
-```
-
-Grafana : `http://localhost:3000`, compte local `admin / lumen-local-only`.
-Sources et tableau de bord **Lumen · Observabilité** sont préconfigurés : métriques HTTP,
-traces HTTP/SQL et logs corrélés. Voir le [guide d'observabilité](docs/OBSERVABILITY.md)
-pour vérifier l'ingestion, les ports, la conservation et l'activation sur Render.
-Le dashboard **Lumen · Logs complets** affiche aussi stdout/stderr du conteneur web,
-Gunicorn, messages Django et stacktraces, avec filtres par niveau, logger et texte.
-
 ### Sans Docker
 
 Installer [uv](https://docs.astral.sh/uv/getting-started/installation/), puis depuis le dossier du projet :

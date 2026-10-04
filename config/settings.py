@@ -39,7 +39,6 @@ INSTALLED_APPS = [
     "game",
 ]
 MIDDLEWARE = [
-    "config.telemetry.TelemetryMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -141,38 +140,16 @@ if not DEBUG and (not RESEND_API_KEY or "example.com" in DEFAULT_FROM_EMAIL):
 if not DEBUG and not all([SUPPORT_EMAIL, OPERATOR_NAME, OPERATOR_ADDRESS]):
     raise ImproperlyConfigured("Renseigner SUPPORT_EMAIL, OPERATOR_NAME et OPERATOR_ADDRESS.")
 PASSWORD_RESET_TIMEOUT = 3600
-# OTLP/HTTP exporters also honor standard per-signal endpoints, headers and timeouts.
-# Export threads are started by serving workers only, not migrations/build commands.
-OTEL_ENABLED = os.getenv("OTEL_ENABLED", "false").lower() == "true"
-OTEL_SERVICE_NAME = os.getenv("OTEL_SERVICE_NAME", "lumen-web")
-OTEL_ENVIRONMENT = os.getenv("OTEL_ENVIRONMENT", "development" if DEBUG else "production")
-LUMEN_LOG_FILE = os.getenv("LUMEN_LOG_FILE", "")
-LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
-if LOG_LEVEL not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
-    raise ImproperlyConfigured("LOG_LEVEL doit être DEBUG, INFO, WARNING, ERROR ou CRITICAL.")
-try:
-    OTEL_TRACES_SAMPLE_RATIO = float(os.getenv("OTEL_TRACES_SAMPLE_RATIO", "1.0"))
-    if not 0 <= OTEL_TRACES_SAMPLE_RATIO <= 1:
-        raise ValueError
-except ValueError as error:
-    raise ImproperlyConfigured("OTEL_TRACES_SAMPLE_RATIO doit être entre 0 et 1.") from error
-
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {
         "standard": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
-        "json": {"()": "config.logging.JSONLogFormatter"},
     },
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "json" if LUMEN_LOG_FILE else "standard",
-        }
-    },
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "standard"}},
     # Django's default console handler plus propagation to root duplicates errors.
-    "loggers": {"django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False}},
-    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {"django": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+    "root": {"handlers": ["console"], "level": "INFO"},
 }
 
 SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()

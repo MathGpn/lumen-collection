@@ -6,7 +6,6 @@ from copy import deepcopy
 os.environ["DEBUG"] = "true"
 os.environ["SENTRY_DSN"] = ""
 os.environ["POSTHOG_PROJECT_API_KEY"] = ""
-os.environ["OTEL_ENABLED"] = "false"
 os.environ["EMAIL_BACKEND"] = "django.core.mail.backends.locmem.EmailBackend"
 # Playwright's synchronous API owns a loop; ORM calls here are sequential test setup/assertions.
 # This flag exists only in the browser-test subprocess, never in production settings.
