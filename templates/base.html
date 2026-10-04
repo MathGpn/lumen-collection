@@ -10,6 +10,9 @@
   <link rel="icon" href="{% static 'game/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'game/style.css' %}">
   <link rel="stylesheet" href="{% static 'game/gameplay.css' %}">
+  <link rel="stylesheet" href="{% static 'game/audio.css' %}">
+  <script src="{% static 'vendor/howler/howler.core.min.js' %}" defer></script>
+  <script src="{% static 'game/audio.js' %}" defer></script>
   <script src="{% static 'game/app.js' %}" defer></script>
 </head>
 <body>
@@ -33,6 +36,10 @@
       <a class="button small" href="{% url 'signup' %}">Commencer <span aria-hidden="true">↗</span></a>
     {% endif %}
     </div>
+  </div>
+  <div class="audio-bar" id="audio-controls" data-audio-src="{% static 'game/audio/effects.wav' %}" hidden>
+    <button type="button" class="sound-toggle" id="sound-toggle" aria-pressed="false" aria-label="Activer les effets sonores">Son coupé</button>
+    <label class="sound-volume" for="sound-volume">Volume <input id="sound-volume" type="range" min="0" max="100" step="5" value="40" aria-valuetext="40 %"></label>
   </div>
 </header>
 <main id="main" class="page-shell">

@@ -8,7 +8,7 @@ const source = readFileSync(join(__dirname, "../../static/game/app.js"), "utf8")
 const requestId = "00000000-0000-4000-8000-000000000001";
 
 // Exercise real submit handlers, including reloads and lost server responses.
-function page({ balance = 1, verified = true, pending = null, fetch, hadResult = true }) {
+function page({ balance = 1, verified = true, pending = null, fetch, hadResult = true, audio }) {
   const elements = new Map();
   const element = (id) => {
     if (!elements.has(id)) elements.set(id, {
@@ -31,7 +31,7 @@ function page({ balance = 1, verified = true, pending = null, fetch, hadResult =
       getElementById: element, querySelector: element,
       querySelectorAll: (selector) => [element(selector)],
     },
-    window: { fetch, crypto: { randomUUID() {} }, matchMedia: () => ({ matches: true }) },
+    window: { fetch, crypto: { randomUUID() {} }, matchMedia: () => ({ matches: true }), LumenAudio: audio },
     fetch, AbortController, URLSearchParams,
     FormData: class { constructor() { return [["request_id", form.elements.request_id.value]]; } },
     sessionStorage: {
@@ -110,4 +110,34 @@ test("a stale page uses the server balance after rejection and stops retries", a
 test("invalid saved IDs cannot enable a draw from an empty wallet", () => {
   const ui = page({ balance: 0, pending: "------------------------------------", fetch: async () => {} });
   assert.equal(ui.element("draw-button").disabled, true);
+});
+
+test("sound follows a confirmed reveal and reports failures without a reveal", async () => {
+  const calls = [];
+  const audio = { play: (name) => calls.push(name) };
+  const ui = page({ audio, fetch: async () => response({
+    balance: 0, email_verified: true, daily_available: false, draw_message: "Demain.",
+    name: "Hélios", image: "/helios.svg", rarity: "legendary", rarity_label: "Légendaire",
+    new: true, description: "Un esprit.", discovered: 1, total_draws: 1,
+    next_request_id: "00000000-0000-4000-8000-000000000002",
+  }) });
+  await ui.submit();
+  assert.deepEqual(calls, ["opening", "reveal-legendary"]);
+  calls.length = 0;
+  const offline = page({ audio, fetch: async () => { throw new Error("offline"); } });
+  await offline.submit();
+  assert.deepEqual(calls, ["opening", "error"]);
+});
+
+test("an audio failure cannot turn a successful draw into a retry", async () => {
+  const ui = page({ audio: { play() { throw new Error("Audio unavailable"); } }, fetch: async () => response({
+    balance: 0, email_verified: true, daily_available: false, draw_message: "Demain.",
+    name: "Mousse", image: "/mousse.svg", rarity: "common", rarity_label: "Commun",
+    new: true, description: "Un esprit.", discovered: 1, total_draws: 1,
+    next_request_id: "00000000-0000-4000-8000-000000000002",
+  }) });
+  await ui.submit();
+  assert.equal(ui.element("result-name").textContent, "Mousse");
+  assert.equal(ui.element("draw-error").hidden, true);
+  assert.equal(ui.storage.size, 0);
 });
