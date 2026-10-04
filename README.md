@@ -32,19 +32,31 @@ SQLite est disponible **uniquement pour le développement**. Pour tester les ver
 
 ```powershell
 uv run python manage.py createsuperuser
-$env:SENTRY_DSN = ""  # tests : aucune erreur envoyée au projet réel
-$env:POSTHOG_PROJECT_API_KEY = ""
+$env:SENTRY_DSN = " "  # espace : désactive aussi le DSN chargé depuis .env sous Windows
+$env:POSTHOG_PROJECT_API_KEY = " "
 uv run python manage.py test --verbosity 2
 Remove-Item Env:SENTRY_DSN, Env:POSTHOG_PROJECT_API_KEY  # relire .env aux prochains lancements
 uv run ruff check .
 uv run ruff format --check .
 uv run python manage.py makemigrations --check --dry-run
-node --test game/tests/test_app.cjs
+node --test game/tests/test_app.cjs game/tests/test_audio.cjs
 ```
 
 Les cinq tests de concurrence sont exécutés avec PostgreSQL et ignorés avec SQLite. La CI les exécute avec PostgreSQL 17. Administration : `/admin/` ; statistiques staff : `/suivi/`.
 
 Les tests JavaScript utilisent Node.js et son lanceur intégré, sans dépendance npm.
+
+### Effets sonores avec Howler.js
+
+Le bouton **Son coupé / Son activé**, sous la navigation, active les effets des
+capsules : ouverture, révélation selon la rareté et erreur. Le volume et l'activation
+sont mémorisés dans ce navigateur ; le son est coupé à la première visite.
+Les onglets masqués restent silencieux. Aucun son ne démarre au chargement d'une page.
+
+[Howler.js 2.2.4](https://github.com/goldfire/howler.js/tree/v2.2.4) est fourni avec sa
+licence MIT dans `static/vendor/howler/`, sans CDN ni installation npm en production.
+Les six effets originaux sont inclus dans un sprite WAV et peuvent être régénérés
+avec `uv run python tools/generate_audio.py`. Un problème audio laisse le jeu utilisable.
 
 Sentry est disponible pour le suivi des erreurs Django : renseigner `SENTRY_DSN`
 dans Render et `SENTRY_ENVIRONMENT=production`. Le commit déployé est associé aux

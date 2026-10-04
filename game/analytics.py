@@ -34,12 +34,21 @@ def analytics_id(user_id):
 
 def delivery_failed(error, items):
     # Do not log the payload, keys or provider response.
-    logger.warning("PostHog delivery unavailable")
+    status = getattr(error, "status", None)
+    logger.warning(
+        "PostHog delivery unavailable error_type=%s http_status=%s",
+        type(error).__name__,
+        status if isinstance(status, int) else "unknown",
+    )
 
 
 @lru_cache(maxsize=4)
 def analytics_client(key, host, process_id):
     # Lazy, per-process client: safe with Gunicorn's preload/fork behavior.
+    return create_analytics_client(key, host)
+
+
+def create_analytics_client(key, host, *, sync_mode=False):
     return Posthog(
         key,
         host=host,
@@ -53,6 +62,7 @@ def analytics_client(key, host, process_id):
         timeout=3,
         max_retries=1,
         on_error=delivery_failed,
+        sync_mode=sync_mode,
     )
 
 
@@ -76,7 +86,7 @@ def track(user_id, event, properties=None, identity=None):
             client = analytics_client(
                 settings.POSTHOG_PROJECT_API_KEY, settings.POSTHOG_HOST, os.getpid()
             )
-            client.capture(
+            event_id = client.capture(
                 event,
                 distinct_id=distinct_id,
                 properties={
@@ -88,6 +98,8 @@ def track(user_id, event, properties=None, identity=None):
                 if identity is not None
                 else None,
             )
+            if not event_id:
+                logger.warning("PostHog event not queued")
         except Exception:
             # Analytics failures must not turn a committed draw into an HTTP error.
             logger.warning("PostHog event unavailable")

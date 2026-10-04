@@ -6,6 +6,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import transaction
 from django.test import TestCase, override_settings
+from posthog.request import APIError
 
 from game.analytics import analytics_id, track
 from game.forms import SignupForm
@@ -128,14 +129,34 @@ class AnalyticsTests(TestCase):
 
     def test_test_command_uses_a_synthetic_identity(self):
         output = StringIO()
-        with patch("game.management.commands.posthog_test.analytics_client") as sdk:
+        with patch("game.management.commands.posthog_test.create_analytics_client") as sdk:
             sdk.return_value.capture.return_value = "event-test"
             call_command("posthog_test", stdout=output)
             args = sdk.return_value.capture.call_args
             self.assertEqual(args.kwargs["distinct_id"], "lumen-configuration-test")
             self.assertEqual(args.args, ("analytics_configuration_test",))
-            sdk.return_value.flush.assert_called_once()
+            sdk.assert_called_once_with(
+                "test-project-key", "https://eu.i.posthog.com", sync_mode=True
+            )
+            sdk.return_value.shutdown.assert_called_once()
             self.assertIn("event-test", output.getvalue())
+
+    def test_test_command_fails_when_delivery_is_not_accepted(self):
+        output = StringIO()
+        with patch("game.management.commands.posthog_test.create_analytics_client") as sdk:
+            sdk.return_value.capture.return_value = None
+            with self.assertRaisesMessage(CommandError, "Échec de l'envoi PostHog"):
+                call_command("posthog_test", stdout=output)
+            sdk.return_value.shutdown.assert_called_once()
+        self.assertNotIn("accepté", output.getvalue())
+
+    def test_test_command_rejects_actual_sdk_http_failure(self):
+        with (
+            patch("posthog.client.batch_post", side_effect=APIError(401, "Unauthorized")),
+            self.assertLogs("posthog", level="ERROR"),
+        ):
+            with self.assertRaisesMessage(CommandError, "Échec de l'envoi PostHog"):
+                call_command("posthog_test", stdout=StringIO())
 
     def test_test_command_requires_a_key(self):
         with override_settings(POSTHOG_ENABLED=False):

@@ -1,5 +1,21 @@
 # Vérification de la bêta — 30 septembre 2026
 
+## Diagnostic de l'envoi PostHog — 3 octobre 2026
+
+- La commande `posthog_test` utilise désormais un client synchrone et attend la
+  réponse HTTP. Elle échoue si le SDK retourne un refus d'envoi, au lieu d'afficher
+  un identifiant simplement mis en file. Le jeu conserve son envoi asynchrone.
+- Les logs de livraison ajoutent type d'erreur et statut HTTP sans réponse du
+  prestataire ni clé. Un événement refusé par la file produit également un warning.
+- **16 tests PostHog réussis sur PostgreSQL**, dont un refus HTTP 401 simulé dans
+  le vrai SDK. Ruff et formatage passent.
+- Test réel accepté par l'endpoint `https://eu.i.posthog.com` avec la configuration
+  locale : `5184e066-7c55-4e86-8542-eaab0b13fc42`, environnement `development`.
+  Son affichage dans Activity et les variables du service Render restent à vérifier.
+- Documentation du consentement et des filtres Activity complétée. Sous PowerShell,
+  utiliser un espace pour désactiver les variables Sentry/PostHog pendant les tests :
+  une chaîne vide peut retirer la variable, laissant alors `.env` la réintroduire.
+
 ## Playwright et PostHog — 3 octobre 2026
 
 - SDK PostHog Python 7.62.1 et dépendances verrouillés. Activation facultative par

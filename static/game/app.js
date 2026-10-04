@@ -14,6 +14,9 @@
   let balance = Number(document.querySelector("[data-balance]").textContent);
   let pendingRetry = false;
   let busy = false;
+  const playSound = (name) => {
+    try { window.LumenAudio?.play(name); } catch { /* Audio is optional. */ }
+  };
   const updateButton = () => {
     button.disabled = !verified || (balance === 0 && !pendingRetry);
     label.textContent = pendingRetry ? "Réessayer le même tirage" : "Ouvrir une capsule";
@@ -52,6 +55,7 @@
     capsule.hidden = false;
     stage.classList.add("drawing");
     stage.setAttribute("aria-busy", "true");
+    playSound("opening");
     try { sessionStorage.setItem(storageKey, idInput.value); } catch { /* See above. */ }
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 20000);
@@ -108,6 +112,8 @@
       result.hidden = false;
       result.setAttribute("role", "status");
       result.setAttribute("aria-live", "polite");
+      playSound(`reveal-${["common", "uncommon", "rare", "legendary"].includes(data.rarity)
+        ? data.rarity : "common"}`);
     } catch (err) {
       capsule.hidden = hadResult;
       result.hidden = !hadResult;
@@ -115,6 +121,7 @@
         ? "La connexion prend trop de temps. Réessaie : le même identifiant protège ton crédit."
         : err.message || "Connexion interrompue. Réessaie dans un instant.";
       error.hidden = false;
+      playSound("error");
     } finally {
       clearTimeout(timeout);
       stage.classList.remove("drawing");

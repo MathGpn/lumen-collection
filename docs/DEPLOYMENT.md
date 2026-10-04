@@ -125,12 +125,24 @@ migration additive `0006_user_analytics_consent`, appliquée au démarrage Rende
    que le bon commit est **Live** sur Render. La clé reste côté serveur.
 4. Depuis un poste de confiance configuré avec la clé et l'endpoint du projet,
    exécuter `uv run python manage.py posthog_test`. La commande soumet uniquement
-   `analytics_configuration_test` avec une identité de test, puis vide la file du SDK.
-   Vérifier l'événement dans **Activity** et son environnement : l'identifiant
-   affiché ne prouve pas sa réception. Aucune connexion à Neon n'est nécessaire.
+   `analytics_configuration_test` avec une identité de test et attend la réponse
+   HTTP, en mode synchrone. Elle échoue si le SDK ne confirme pas l'envoi.
+   Vérifier ensuite l'événement dans **Activity → Live events** : l'acceptation
+   HTTP ne prouve pas encore son apparition dans le projet. Le test local porte
+   `environment=development` ; retirer un éventuel filtre `production` pour le voir.
+   Aucune connexion à Neon n'est nécessaire.
 5. Sur le jeu déployé, activer le choix dans **Mon compte**, ouvrir une capsule et
    vérifier `capsule_opened`. Retirer l'autorisation et vérifier que les prochaines
    actions ne sont plus envoyées.
+
+Si aucune activité n'apparaît, vérifier le projet sélectionné et sa région, retirer
+les filtres de période et d'environnement dans Activity, puis rechercher
+`analytics_configuration_test`. Pour les actions du jeu, l'autorisation doit avoir
+été enregistrée dans **Mon compte**. Si ce panneau est absent, vérifier la clé dans
+Render et le commit **Live**. Les événements portent les noms explicites ci-dessous ;
+les visites ne produisent pas de `$pageview` ni de replay. Les logs Render peuvent
+indiquer `PostHog delivery unavailable` avec le type d'erreur et le statut HTTP,
+ou `PostHog event not queued`, sans afficher la clé ou le contenu de l'événement.
 
 ### Événements disponibles
 

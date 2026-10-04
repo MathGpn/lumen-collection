@@ -38,7 +38,7 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run python manage.py makemigrations --check --dry-run
       - run: uv run python manage.py test --verbosity 2
-      - run: node --test game/tests/test_app.cjs
+      - run: node --test game/tests/test_app.cjs game/tests/test_audio.cjs
       - name: Install test browser
         run: uv run playwright install --with-deps chromium
       - name: Browser journeys
