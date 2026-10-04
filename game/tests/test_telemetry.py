@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 from types import SimpleNamespace
@@ -16,12 +17,14 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF
 from opentelemetry.trace import StatusCode
 
+from config.logging import JSONLogFormatter
 from config.telemetry import (
-    SafeOTLPHandler,
+    OTLPLogHandler,
     TelemetryMiddleware,
     database_wrapper,
     get_telemetry,
 )
+from tools.run_with_logs import capture_record
 
 
 def broken_view(request, token):
@@ -47,7 +50,7 @@ class TelemetryTests(SimpleTestCase):
         self.log_exporter = InMemoryLogRecordExporter()
         self.logs = LoggerProvider()
         self.logs.add_log_record_processor(SimpleLogRecordProcessor(self.log_exporter))
-        self.handler = SafeOTLPHandler(self.logs)
+        self.handler = OTLPLogHandler(self.logs)
         root = logging.getLogger()
         root.addHandler(self.handler)
         logging.getLogger("django").addHandler(self.handler)
@@ -124,7 +127,7 @@ class TelemetryTests(SimpleTestCase):
         MIDDLEWARE=["config.telemetry.TelemetryMiddleware"],
         ALLOWED_HOSTS=["testserver"],
     )
-    def test_django_500_is_recorded_once_without_exception_text(self):
+    def test_django_500_preserves_full_error_log_but_keeps_trace_attributes_minimal(self):
         with patch("config.telemetry.get_telemetry", return_value=self.runtime):
             response = Client(raise_request_exception=False).get("/failure/private-token/")
         self.assertEqual(response.status_code, 500)
@@ -135,11 +138,13 @@ class TelemetryTests(SimpleTestCase):
         logs = self.log_exporter.get_finished_logs()
         self.assertEqual(sum(item.log_record.body == "HTTP request completed" for item in logs), 1)
         exported = str([(item.log_record.body, item.log_record.attributes) for item in logs])
-        self.assertNotIn("private-password", exported)
-        self.assertNotIn("private-token", exported)
-        self.assertNotIn("player@example.com", exported)
+        self.assertIn("private-password", exported)
+        self.assertIn("private-token", exported)
+        self.assertIn("player@example.com", exported)
+        self.assertNotIn("private-password", str(spans[0].attributes))
+        self.assertNotIn("private-token", str(spans[0].attributes))
 
-    def test_logs_strip_message_arguments_extra_and_stacktrace(self):
+    def test_logs_preserve_formatted_messages_and_exception_text(self):
         record = logging.LogRecord(
             "game.views",
             logging.ERROR,
@@ -153,8 +158,56 @@ class TelemetryTests(SimpleTestCase):
         self.handler.emit(record)
         log = self.log_exporter.get_finished_logs()[0].log_record
         self.assertEqual(log.attributes["error.type"], "RuntimeError")
-        self.assertNotIn("private", str((log.body, log.attributes)))
-        self.assertNotIn("player@", str((log.body, log.attributes)))
+        self.assertIn("private player@example.com", log.body)
+        self.assertIn("RuntimeError: private-password", log.body)
+        # An arbitrary extra object isn't implicitly a log message.
+        self.assertNotIn("private-extra", str(log.attributes))
+
+    def test_debug_and_critical_log_levels_are_preserved(self):
+        for level in (logging.DEBUG, logging.CRITICAL):
+            self.handler.emit(logging.LogRecord("game.views", level, "", 1, "details", (), None))
+        logs = self.log_exporter.get_finished_logs()
+        self.assertEqual(logs[0].log_record.severity_text, "DEBUG")
+        self.assertEqual(logs[1].log_record.severity_text, "CRITICAL")
+
+    def test_console_json_keeps_multiline_exception_as_one_record(self):
+        try:
+            raise RuntimeError("Complete exception detail")
+        except RuntimeError:
+            import sys
+
+            record = logging.LogRecord(
+                "game.views",
+                logging.ERROR,
+                "views.py",
+                10,
+                "Action %s failed",
+                ("draw",),
+                sys.exc_info(),
+            )
+        formatted = JSONLogFormatter().format(record)
+        self.assertNotIn("\n", formatted)
+        body = json.loads(formatted)["body"]
+        self.assertIn("Action draw failed", body)
+        self.assertIn("Traceback (most recent call last)", body)
+        self.assertIn("RuntimeError: Complete exception detail", body)
+        captured = capture_record(formatted, "stderr")
+        self.assertEqual(captured["body"], body)
+        self.assertEqual(captured["code.namespace"], "game.views")
+
+    def test_console_capture_preserves_email_and_raw_output(self):
+        line = "Verify player@example.com: http://localhost/compte/verifier/token/"
+        record = capture_record(line, "stdout")
+        self.assertEqual(record["body"], line)
+        self.assertEqual(record["stream"], "stdout")
+        self.assertEqual(record["severity"], "INFO")
+        arbitrary_json = '{"result": "complete raw JSON"}'
+        self.assertEqual(capture_record(arbitrary_json, "stdout")["body"], arbitrary_json)
+
+    def test_gunicorn_info_on_stderr_is_not_classified_as_error(self):
+        record = capture_record("[2026-10-04] [1] [INFO] Booting worker", "stderr")
+        self.assertEqual(record["severity"], "INFO")
+        self.assertEqual(record["code.namespace"], "gunicorn")
 
     def test_exporter_logs_do_not_feed_back_into_the_exporter(self):
         for name in ("opentelemetry.exporter", "urllib3.connectionpool", "requests"):

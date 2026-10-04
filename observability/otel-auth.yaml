@@ -1,0 +1,17 @@
+# Optional second Collector config, merged after otel-collector.yaml.
+extensions:
+  bearertokenauth:
+    token: ${env:OTEL_COLLECTOR_TOKEN}
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        auth:
+          authenticator: bearertokenauth
+      http:
+        auth:
+          authenticator: bearertokenauth
+
+service:
+  extensions: [health_check, file_storage, bearertokenauth]

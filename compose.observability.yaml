@@ -12,6 +12,10 @@ services:
       OTEL_TRACES_SAMPLE_RATIO: ${OTEL_TRACES_SAMPLE_RATIO:-1.0}
       # Keep local telemetry inside Compose, even if .env contains cloud credentials.
       OTEL_EXPORTER_OTLP_HEADERS: ""
+      LUMEN_LOG_FILE: /var/log/lumen/web.jsonl
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - app_logs:/var/log/lumen
     depends_on:
       otel-collector:
         condition: service_started
@@ -19,10 +23,12 @@ services:
   observability-init:
     image: busybox:1.37.0
     user: "0:0"
-    command: ["chown", "10001:10001", "/var/tempo", "/var/loki"]
+    command: ["chown", "10001:10001", "/var/tempo", "/var/loki", "/var/log/lumen", "/var/lib/otelcol"]
     volumes:
       - tempo_data:/var/tempo
       - loki_data:/var/loki
+      - app_logs:/var/log/lumen
+      - collector_data:/var/lib/otelcol
     restart: "no"
 
   otel-collector:
@@ -30,6 +36,8 @@ services:
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
       - ./observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+      - app_logs:/var/log/lumen:ro
+      - collector_data:/var/lib/otelcol
     ports:
       - "127.0.0.1:${OTEL_HTTP_PORT:-4318}:4318"
     depends_on:
@@ -128,3 +136,5 @@ volumes:
   tempo_data:
   loki_data:
   grafana_data:
+  app_logs:
+  collector_data:

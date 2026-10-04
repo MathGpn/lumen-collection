@@ -27,7 +27,10 @@ datasources:
         tags:
           - key: service.name
             value: service_name
-        filterByTraceID: true
+        # IDs are structured metadata, so match the field rather than the message body.
+        customQuery: true
+        query: '{$${__tags}} | trace_id="$${__trace.traceId}"'
+        filterByTraceID: false
         filterBySpanID: false
   - name: Loki
     uid: loki

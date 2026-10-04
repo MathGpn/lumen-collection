@@ -1,5 +1,34 @@
 # Vérification de la bêta — 30 septembre 2026
 
+## Logs complets et authentification OTLP — 4 octobre 2026
+
+- Dashboard **Lumen · Logs complets**, UID `lumen-logs`, provisionné et disponible.
+  Cinq requêtes de panneaux retournent HTTP 200 avec des données ; filtres par
+  service, environnement, niveau, flux, logger et message. Le panneau de logs
+  conserve les messages multiligne et ne déduplique pas les entrées.
+- Collecte de stdout/stderr du conteneur web dans des fichiers JSONL rotatifs :
+  migrations, Gunicorn, Django et sorties console. Messages Python formatés et
+  stacktraces complets ; un traceback est une seule entrée. Les identifiants de
+  trace restent dans les métadonnées ; le lien Tempo → Loki les filtre explicitement.
+  Les logs Python sont exportés par OTLP hors mode fichiers ; les deux transports
+  ne sont pas actifs simultanément dans le Compose, pour éviter les doublons.
+- **401 lignes historiques** du conteneur précédent sauvegardées avant reconstruction,
+  puis importées dans Loki. Les messages déjà réduits et dont la console a disparu
+  ne sont pas reconstruits. Les logs complets peuvent reproduire IP, URLs et emails.
+- Test sur le vrai Gunicorn/Django : Host synthétique rejeté avec une erreur
+  `DisallowedHost`, message original et traceback présents dans Loki ; sorties
+  migrations stdout et démarrage Gunicorn stderr reçues également. Les sondes
+  précédentes continuent de valider métriques, logs corrélés et traces HTTP/SQL.
+- **111 tests Django réussis sur PostgreSQL, aucun ignoré**. Les tests du superviseur
+  Linux valident les deux flux, un code de sortie non nul, la transmission de SIGTERM,
+  la vidange des derniers logs et le remplacement direct du processus sans collecte.
+  Ruff et formatage passent.
+- Configuration Bearer optionnelle fournie, sans secret réel ajouté ni activée sur
+  la stack courante. Collector testé sur un port temporaire : token absent/incorrect
+  → HTTP 401, token correct → HTTP 200. Conteneur de test arrêté et supprimé.
+  Documentation de génération aléatoire et configuration des deux côtés complétée.
+- Rendu visuel non vérifié faute de navigateur connecté. Aucun déploiement Render.
+
 ## Observabilité — 4 octobre 2026
 
 - SDK OpenTelemetry Python 1.45.0 et exporteurs HTTP verrouillés. Initialisation

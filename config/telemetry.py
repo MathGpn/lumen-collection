@@ -26,6 +26,8 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.trace.sampling import TraceIdRatioBased
 from opentelemetry.trace import SpanKind, StatusCode
 
+from .logging import log_attributes
+
 _runtime = None
 _lock = threading.Lock()
 _methods = frozenset(
@@ -60,11 +62,11 @@ def database_wrapper(tracer):
     return instrument
 
 
-class SafeOTLPHandler(logging.Handler):
-    """Forward severity and correlation, excluding arbitrary text, args and exception data."""
+class OTLPLogHandler(logging.Handler):
+    """Forward complete formatted messages and tracebacks with trace correlation."""
 
     def __init__(self, logger_provider):
-        super().__init__(level=logging.INFO)
+        super().__init__(level=logging.NOTSET)
         self.otel_logger = logger_provider.get_logger("lumen.logs")
 
     def emit(self, record):
@@ -72,20 +74,18 @@ class SafeOTLPHandler(logging.Handler):
         if record.name.startswith(("opentelemetry", "urllib3", "requests")):
             return
         try:
-            attributes = {"code.namespace": record.name}
-            if record.name == "lumen.http":
-                attributes.update(record.telemetry_attributes)
-                body = "HTTP request completed"
-            else:
-                body = "Application log (details in server console)"
-                if record.exc_info and record.exc_info[0]:
-                    attributes["error.type"] = record.exc_info[0].__name__
+            attributes = {**log_attributes(record), "stream": "otel"}
+            body = self.format(record)
             severity = (
-                SeverityNumber.ERROR
+                SeverityNumber.FATAL
+                if record.levelno >= logging.CRITICAL
+                else SeverityNumber.ERROR
                 if record.levelno >= logging.ERROR
                 else SeverityNumber.WARN
                 if record.levelno >= logging.WARNING
                 else SeverityNumber.INFO
+                if record.levelno >= logging.INFO
+                else SeverityNumber.DEBUG
             )
             self.otel_logger.emit(
                 LogRecord(
@@ -145,12 +145,15 @@ class Telemetry:
                 10,
             ),
         )
-        self.logs = LoggerProvider(resource=resource)
-        self.logs.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
-        self.handler = SafeOTLPHandler(self.logs)
-        # Django doesn't propagate to root; attach once to each independent path.
-        logging.getLogger().addHandler(self.handler)
-        logging.getLogger("django").addHandler(self.handler)
+        self.handler = None
+        if not settings.LUMEN_LOG_FILE:
+            # File collection already captures the console, so don't export it twice.
+            self.logs = LoggerProvider(resource=resource)
+            self.logs.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+            self.handler = OTLPLogHandler(self.logs)
+            # Django doesn't propagate to root; attach once to each independent path.
+            logging.getLogger().addHandler(self.handler)
+            logging.getLogger("django").addHandler(self.handler)
 
 
 def get_telemetry():
@@ -159,7 +162,7 @@ def get_telemetry():
         return None
     with _lock:
         if _runtime is None or _runtime.pid != os.getpid():
-            if _runtime is not None:
+            if _runtime is not None and _runtime.handler is not None:
                 logging.getLogger().removeHandler(_runtime.handler)
                 logging.getLogger("django").removeHandler(_runtime.handler)
             _runtime = Telemetry()

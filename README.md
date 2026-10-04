@@ -25,6 +25,8 @@ Grafana : `http://localhost:3000`, compte local `admin / lumen-local-only`.
 Sources et tableau de bord **Lumen · Observabilité** sont préconfigurés : métriques HTTP,
 traces HTTP/SQL et logs corrélés. Voir le [guide d'observabilité](docs/OBSERVABILITY.md)
 pour vérifier l'ingestion, les ports, la conservation et l'activation sur Render.
+Le dashboard **Lumen · Logs complets** affiche aussi stdout/stderr du conteneur web,
+Gunicorn, messages Django et stacktraces, avec filtres par niveau, logger et texte.
 
 ### Sans Docker
 
