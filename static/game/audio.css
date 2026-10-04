@@ -1,0 +1,6 @@
+.audio-bar{max-width:1240px;margin:0 auto;padding:0 42px 12px;display:flex;justify-content:flex-end;align-items:center;gap:16px;font-size:11px;color:var(--muted)}
+.sound-toggle{border:1px solid var(--line);border-radius:99px;background:var(--white);color:var(--green);padding:6px 12px;min-height:36px;font-size:12px;white-space:nowrap}
+.sound-toggle[aria-pressed="true"]{background:var(--mint);border-color:#cbd6c3}
+.sound-volume{display:flex;align-items:center;gap:8px}
+.sound-volume input{width:85px;min-height:36px;margin:0;accent-color:var(--green)}
+@media(max-width:600px){.audio-bar{padding-left:20px;padding-right:20px}}
