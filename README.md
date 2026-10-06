@@ -1,13 +1,13 @@
 # Lumen · Un monde à collectionner
 
-Jeu web gratuit en français : 100 créatures originales, six raretés, collection persistante et classement global. Django 5.2 LTS, Python 3.12, PostgreSQL, templates et JavaScript léger. Aucun achat en argent réel.
+Jeu web gratuit en français : 100 créatures originales, six raretés, collection persistante et classement global. Django 5.2 LTS, Python 3.12, PostgreSQL, templates et JavaScript léger. Les achats ne sont pas activés.
 
 ## Lancer en local
 
 Avec Docker Desktop démarré, depuis ce dossier :
 
 ```powershell
-docker compose up --build -d --wait
+docker compose up --build
 ```
 
 Ouvrir `http://localhost:8000`. Django et PostgreSQL sont configurés automatiquement,
@@ -102,12 +102,9 @@ Voir les variables Render, les événements et la suppression des rapports dans 
 
 ## Règles
 
-- 10 éclats à la création du compte, puis 5 éclats réclamables une fois par jour civil à Paris, sans rattrapage. Un ancien bonus de 3 éclats déjà réclamé aujourd'hui peut être complété à 5 ; les jours passés restent inchangés.
-- Un tirage coûte 1 éclat. Commun 60 %, peu commun 24 %, rare 10 %, épique 4 %, légendaire 1,5 %, super légendaire 0,5 %.
-- Défis quotidiens en rotation de quatre jours (ancrage : 6 octobre 2026, heure de Paris) : ouvrir 3 capsules, visiter 2 refuges différents, envoyer 1 encouragement, aménager son refuge. Récompense de 2 éclats, une fois par compte et par date. Les visites sont enregistrées par POST quand le refuge d'un autre joueur est visible, avec un formulaire de secours sans JavaScript. Les encouragements sont uniques par auteur, destinataire et journée.
-- Échos de l'archipel sur `/echos/` : une annonce pour chaque première découverte légendaire ou super légendaire, uniquement par ouverture de capsule. Les objectifs, achats, échanges, ventes et doublons ne sont pas annoncés ; les anciennes annonces d'objectifs sont masquées. Les autres joueurs présents dans le jeu reçoivent une notification via un contrôle toutes les 20 secondes ; le fil reste consultable après déconnexion. Les annonces disparaissent avec la suppression du compte et les comptes inactifs sont masqués. Aucun email n'est envoyé.
-- Ouverture immersive : portail étoilé, charge lumineuse, séparation de la capsule, révélation aux couleurs de la rareté. La révélation attend la confirmation du serveur ; les erreurs conservent l'identifiant du tirage pour éviter un second débit. La préférence de réduction des mouvements supprime les animations et les temps d'attente décoratifs.
-- Une créature choisie uniformément dans la rareté obtenue. Les dernières copies sont conservées ; seuls les doublons peuvent être échangés ou mis aux enchères. Les capsules restent indépendantes et aléatoires.
+- 10 crédits à la création du compte, puis 3 crédits réclamables une fois par jour civil à Paris, sans rattrapage.
+- Un tirage coûte 1 crédit. Commun 65 %, peu commun 25 %, rare 9 %, légendaire 1 %.
+- Une créature choisie uniformément dans la rareté obtenue. Doublons conservés ; aucun échange, revente ou recyclage. Les capsules restent indépendantes et aléatoires.
 - Objectifs permanents : Sylve après 3 capsules, Ondine après 12, Hélios après 40. Récompenses garanties à réclamer sur `/objectifs/`, une fois par compte, sans crédit ni tirage supplémentaire. Les anciens tirages comptent aussi.
 - Apparences cosmétiques : halo à 2 exemplaires, constellation à 4 ; sélectionner l'apparence dans la collection. Tous les exemplaires sont conservés.
 - Refuge personnel sur `/refuge/` : nom, six compagnons différents, ambiance et décoration sauvegardés. Bord de mer à 8 espèces, nuit étoilée à 20 ; fleurs à 3, pierres à 8 et lanternes à 15. Les récompenses d'objectifs contribuent à la collection.
@@ -133,12 +130,3 @@ Le Blueprint Render, les scripts et le guide [de déploiement et de restauration
 Les dépendances sont verrouillées dans `uv.lock`. Mettre régulièrement à jour les correctifs Django et les dépendances, puis exécuter la CI avant de redéployer.
 
 Vérifications déjà effectuées et limites actuelles : [rapport de validation](docs/VERIFICATION.md).
-
-Le marché `/marche/` comprend une offre aléatoire partagée par jour (six raretés équiprobables, achat unique par compte), des échanges de doublons contre doublons (acceptation mutuelle, expiration 48 heures) et des enchères de 24 heures. Prix de boutique : 3 / 6 / 12 / 25 / 60 / 120 crédits. Les offres sont réservées, les crédits d'enchère sont bloqués et remboursés en cas de surenchère. Les transferts et le journal de crédits sont atomiques ; une apparence est ramenée à son seuil disponible après transfert. Un verrou de marché précède les verrous de comptes pris par identifiant croissant. Les suppressions de comptes annulent les enchères actives et remboursent les autres participants.
-
-Les enchères expirées sont finalisées à chaque consultation du marché. Pour les terminer indépendamment des visites, exécuter périodiquement `uv run python manage.py settle_market` (par exemple chaque minute avec le planificateur de l'hébergeur). `uv run python manage.py audit_credits` vérifie tous les soldes après opérations. Les tests de concurrence sont exécutés par la CI PostgreSQL et ignorés avec SQLite.
-
-
-Les deux monnaies sont séparées : `Wallet.balance` et les mouvements `currency=capsule` sont les éclats, `Wallet.market_balance` et `currency=market` sont les crédits du marché. Les éclats ne financent jamais une enchère ou la boutique. Connexion ou retour avec session existante : 10 crédits par jour civil à Paris pour un compte actif vérifié, verrou compte/portefeuille et attribution unique. Mission distincte du défi capsule (rotation décalée d'un jour), tâche manuelle puis réclamation POST de 5 crédits ; aucune récompense pour simplement visiter le marché. Les échanges restent gratuits. L'historique public paginé du marché présente ventes, annonces sans offre et annulations, sous les identifiants d'explorateur.
-
-Migration 0011 : le solde disponible existant reste en éclats ; le nouveau solde du marché commence à zéro. Les anciennes écritures commerciales passent dans le journal du marché avec deux écritures explicites de séparation qui ouvrent ce journal à zéro et préservent le journal des éclats (y compris un éventuel écart préexistant). Les crédits déjà réservés dans une ancienne enchère sont remboursés ou versés en crédits du marché lors de sa résolution. `audit_credits` vérifie séparément les deux monnaies.
