@@ -1,3 +1,5 @@
+import uuid
+
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
 from django.db import models, transaction
@@ -47,6 +49,7 @@ class User(AbstractUser):
 class Wallet(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="wallet")
     balance = models.PositiveIntegerField(default=0)
+    market_balance = models.PositiveIntegerField(default=0, db_default=0)
 
     class Meta:
         constraints = [
@@ -149,6 +152,19 @@ class Refuge(models.Model):
         ]
 
 
+class Discovery(models.Model):
+    companion = models.OneToOneField(
+        OwnedCreature, on_delete=models.CASCADE, related_name="discovery"
+    )
+    source = models.CharField(
+        max_length=12, choices=[("draw", "Capsule"), ("objective", "Objectif")]
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+
 class RefugeSlot(models.Model):
     refuge = models.ForeignKey(Refuge, on_delete=models.CASCADE, related_name="slots")
     position = models.PositiveSmallIntegerField()
@@ -175,13 +191,26 @@ class CreditMovement(models.Model):
         choices=[
             ("welcome", "Bienvenue"),
             ("daily", "Bonus quotidien"),
+            ("challenge", "Défi quotidien"),
             ("draw", "Tirage"),
+            ("shop", "Boutique"),
+            ("bid", "Enchère réservée"),
+            ("refund", "Enchère remboursée"),
+            ("sale", "Vente aux enchères"),
+            ("transition", "Séparation des monnaies"),
         ],
+    )
+    currency = models.CharField(
+        max_length=8,
+        default="capsule",
+        db_default="capsule",
+        choices=[("capsule", "Éclats"), ("market", "Crédits")],
     )
     amount = models.IntegerField()
     grant_date = models.DateField(null=True, blank=True)
     draw = models.OneToOneField(Draw, on_delete=models.CASCADE, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    reference = models.CharField(max_length=80, default="", db_default="")
 
     class Meta:
         ordering = ["-created_at"]
@@ -190,15 +219,243 @@ class CreditMovement(models.Model):
                 fields=["wallet"], condition=models.Q(kind="welcome"), name="welcome_once"
             ),
             models.UniqueConstraint(
-                fields=["wallet", "grant_date"], condition=models.Q(kind="daily"), name="daily_once"
+                fields=["wallet", "currency", "grant_date"],
+                condition=models.Q(kind="daily"),
+                name="daily_once",
+            ),
+            models.UniqueConstraint(
+                fields=["wallet", "currency", "grant_date"],
+                condition=models.Q(kind="challenge"),
+                name="challenge_once",
+            ),
+            models.UniqueConstraint(
+                fields=["wallet", "kind", "reference"],
+                condition=models.Q(kind__in=["shop", "bid", "refund", "sale"]),
+                name="market_movement_once",
             ),
             models.CheckConstraint(
                 condition=(
-                    models.Q(kind="welcome", amount=10, grant_date__isnull=True, draw__isnull=True)
-                    | models.Q(kind="daily", amount=3, grant_date__isnull=False, draw__isnull=True)
-                    | models.Q(kind="draw", amount=-1, grant_date__isnull=True, draw__isnull=False)
+                    (
+                        (
+                            models.Q(
+                                kind="welcome",
+                                amount=10,
+                                grant_date__isnull=True,
+                                draw__isnull=True,
+                            )
+                            | models.Q(
+                                kind="daily",
+                                amount__in=[3, 5],
+                                grant_date__isnull=False,
+                                draw__isnull=True,
+                            )
+                            | models.Q(
+                                kind="challenge",
+                                amount=2,
+                                grant_date__isnull=False,
+                                draw__isnull=True,
+                            )
+                            | models.Q(
+                                kind="draw", amount=-1, grant_date__isnull=True, draw__isnull=False
+                            )
+                            | (
+                                models.Q(
+                                    kind__in=["shop", "bid"],
+                                    amount__lt=0,
+                                    grant_date__isnull=True,
+                                    draw__isnull=True,
+                                )
+                                & ~models.Q(reference="")
+                            )
+                            | (
+                                models.Q(
+                                    kind__in=["refund", "sale"],
+                                    amount__gt=0,
+                                    grant_date__isnull=True,
+                                    draw__isnull=True,
+                                )
+                                & ~models.Q(reference="")
+                            )
+                        )
+                        & models.Q(
+                            currency="capsule", kind__in=["welcome", "daily", "challenge", "draw"]
+                        )
+                    )
+                    | (
+                        models.Q(currency="market")
+                        & (
+                            models.Q(
+                                kind="daily", amount=10, grant_date__isnull=False, draw__isnull=True
+                            )
+                            | models.Q(
+                                kind="challenge",
+                                amount=5,
+                                grant_date__isnull=False,
+                                draw__isnull=True,
+                            )
+                            | (
+                                models.Q(
+                                    kind__in=["shop", "bid"],
+                                    amount__lt=0,
+                                    grant_date__isnull=True,
+                                    draw__isnull=True,
+                                )
+                                & ~models.Q(reference="")
+                            )
+                            | (
+                                models.Q(
+                                    kind__in=["refund", "sale"],
+                                    amount__gt=0,
+                                    grant_date__isnull=True,
+                                    draw__isnull=True,
+                                )
+                                & ~models.Q(reference="")
+                            )
+                        )
+                    )
+                    | (
+                        models.Q(
+                            currency__in=["capsule", "market"],
+                            kind="transition",
+                            grant_date__isnull=True,
+                            draw__isnull=True,
+                            reference="currency-split",
+                        )
+                        & ~models.Q(amount=0)
+                    )
                 ),
                 name="movement_valid",
+            ),
+        ]
+
+
+class SocialAction(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="social_actions")
+    target = models.ForeignKey(
+        User, on_delete=models.CASCADE, null=True, related_name="received_actions"
+    )
+    kind = models.CharField(max_length=12)
+    day = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "target", "kind", "day"], name="social_action_once"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(kind__in=["visit", "encourage"], target__isnull=False)
+                    & ~models.Q(user=models.F("target"))
+                )
+                | models.Q(kind="refuge", target__isnull=True),
+                name="social_action_valid",
+            ),
+        ]
+
+
+class MarketGate(models.Model):
+    """Serializes reservations and settlements before account locks are acquired."""
+
+    pass
+
+
+class DailyOffer(models.Model):
+    day = models.DateField(unique=True)
+    creature = models.ForeignKey(Creature, on_delete=models.PROTECT)
+    price = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(price__gte=1), name="daily_offer_positive")
+        ]
+
+
+class ShopPurchase(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    offer = models.ForeignKey(DailyOffer, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "offer"], name="daily_purchase_once")
+        ]
+
+
+class TradeOffer(models.Model):
+    request_id = models.UUIDField(default=uuid.uuid4)
+    creator = models.ForeignKey(User, on_delete=models.CASCADE, related_name="outgoing_trades")
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name="incoming_trades")
+    offered = models.ForeignKey(Creature, on_delete=models.PROTECT, related_name="offered_trades")
+    wanted = models.ForeignKey(Creature, on_delete=models.PROTECT, related_name="wanted_trades")
+    status = models.CharField(
+        max_length=12,
+        default="pending",
+        choices=[
+            ("pending", "En attente"),
+            ("accepted", "Accepté"),
+            ("declined", "Refusé"),
+            ("cancelled", "Annulé"),
+            ("expired", "Expiré"),
+        ],
+    )
+    expires_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["creator", "request_id"], name="trade_request_once"),
+            models.CheckConstraint(
+                condition=~models.Q(creator=models.F("recipient"))
+                & ~models.Q(offered=models.F("wanted")),
+                name="trade_distinct",
+            ),
+        ]
+
+
+class Auction(models.Model):
+    request_id = models.UUIDField(default=uuid.uuid4)
+    seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name="auctions")
+    creature = models.ForeignKey(Creature, on_delete=models.PROTECT)
+    starting_price = models.PositiveIntegerField()
+    current_bid = models.PositiveIntegerField(default=0)
+    highest_bidder = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name="leading_auctions"
+    )
+    bid_version = models.PositiveIntegerField(default=0)
+    status = models.CharField(
+        max_length=12,
+        default="active",
+        choices=[
+            ("active", "En cours"),
+            ("sold", "Vendu"),
+            ("expired", "Sans enchère"),
+            ("cancelled", "Annulé"),
+        ],
+    )
+    ends_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["seller", "request_id"], name="auction_request_once"),
+            models.CheckConstraint(
+                condition=models.Q(starting_price__gte=1), name="auction_price_positive"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(highest_bidder__isnull=True)
+                    & (models.Q(current_bid=0) | ~models.Q(status="active"))
+                )
+                | (
+                    models.Q(
+                        highest_bidder__isnull=False, current_bid__gte=models.F("starting_price")
+                    )
+                    & ~models.Q(seller=models.F("highest_bidder"))
+                ),
+                name="auction_bid_valid",
             ),
         ]
 

@@ -8,6 +8,7 @@
   const button = document.getElementById("draw-button");
   const label = document.getElementById("draw-button-label");
   const error = document.getElementById("draw-error");
+  const status = document.getElementById("capsule-status");
   const idInput = form.elements.request_id;
   const storageKey = `lumen.pending.${form.dataset.user}`;
   let verified = form.dataset.emailVerified === "true";
@@ -24,13 +25,32 @@
   const updateState = (data) => {
     if (typeof data.balance !== "number") return;
     balance = data.balance;
+    if (typeof data.market_balance === "number") document.querySelectorAll("[data-market-balance]").forEach((el) => { el.textContent = data.market_balance; });
     verified = data.email_verified;
     document.querySelectorAll("[data-balance]").forEach((el) => { el.textContent = balance; });
     document.querySelector(".draw-footnote").textContent = data.draw_message;
     const dailyButton = document.querySelector(".daily-card button");
     dailyButton.disabled = !verified || !data.daily_available;
     dailyButton.textContent = !verified ? "Vérifie ton email pour recevoir le bonus"
-      : data.daily_available ? "Réclamer +3 crédits ↗" : "Bonus reçu aujourd'hui ✓";
+      : data.daily_available ? "Réclamer mes 5 capsules ↗" : "Bonus reçu aujourd'hui ✓";
+    const challenge = data.challenge;
+    const challengeButton = document.getElementById("challenge-button");
+    if (challenge && challengeButton) {
+      document.getElementById("challenge-count").textContent = challenge.current;
+      document.getElementById("challenge-progress").value = challenge.current;
+      document.getElementById("challenge-progress").max = challenge.target;
+      const title = document.getElementById("challenge-title");
+      if (title) {
+        title.textContent = challenge.title;
+        document.getElementById("challenge-description").textContent = challenge.description;
+        document.getElementById("challenge-target").textContent = challenge.target;
+        document.getElementById("challenge-action").href = challenge.url;
+      }
+      challengeButton.disabled = !verified || !challenge.ready;
+      challengeButton.textContent = challenge.claimed ? "Défi récompensé aujourd'hui ✓"
+        : !verified ? "Vérifie ton email" : challenge.ready ? "Réclamer mes 2 capsules ↗"
+        : "Défi en cours";
+    }
   };
   // Retain the same request ID across network failures and page reloads.
   // Storage can be disabled; the hidden field still provides in-page idempotency.
@@ -51,9 +71,17 @@
     label.textContent = "Une rencontre se prépare…";
     error.hidden = true;
     const hadResult = !result.hidden;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const started = Date.now();
     result.hidden = true;
     capsule.hidden = false;
     stage.classList.add("drawing");
+    stage.classList.remove("opening", "revealed");
+    stage.removeAttribute("data-rarity");
+    if (status) {
+      status.hidden = false;
+      status.textContent = "Une lumière s'éveille…";
+    }
     stage.setAttribute("aria-busy", "true");
     playSound("opening");
     try { sessionStorage.setItem(storageKey, idInput.value); } catch { /* See above. */ }
@@ -102,17 +130,25 @@
       document.getElementById("result-badge").textContent = data.new ? "Nouvelle découverte" : "Un compagnon de plus";
       document.getElementById("draw-heading").textContent = data.new ? "Un nouvel ami dans l'archipel." : "Les retrouvailles font aussi plaisir.";
       document.getElementById("draw-description").textContent = data.description;
-      result.className = `draw-result ${data.rarity}`;
+      const rarity = ["common", "uncommon", "rare", "epic", "legendary", "superlegend"].includes(data.rarity)
+        ? data.rarity : "common";
+      result.className = `draw-result ${rarity}`;
       idInput.value = data.next_request_id;
       pendingRetry = false;
       try { sessionStorage.removeItem(storageKey); } catch { /* See above. */ }
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (!reduced) await new Promise((resolve) => setTimeout(resolve, 550));
+      if (!reduced) await new Promise((resolve) => setTimeout(resolve, Math.max(0, 1300 - (Date.now() - started))));
+      stage.setAttribute("data-rarity", rarity);
+      stage.classList.add("opening");
+      if (status) status.textContent = "L'esprit approche…";
+      if (!reduced) await new Promise((resolve) => setTimeout(resolve, 750));
       capsule.hidden = true;
       result.hidden = false;
+      stage.classList.add("revealed");
+      result.classList.add("is-revealed");
+      if (status) status.hidden = true;
       result.setAttribute("role", "status");
       result.setAttribute("aria-live", "polite");
-      playSound(`reveal-${["common", "uncommon", "rare", "legendary"].includes(data.rarity)
+      playSound(`reveal-${["common", "uncommon", "rare", "epic", "legendary", "superlegend"].includes(data.rarity)
         ? data.rarity : "common"}`);
     } catch (err) {
       capsule.hidden = hadResult;
@@ -125,6 +161,8 @@
     } finally {
       clearTimeout(timeout);
       stage.classList.remove("drawing");
+      stage.classList.remove("opening");
+      if (status) status.hidden = true;
       stage.removeAttribute("aria-busy");
       updateButton();
       busy = false;

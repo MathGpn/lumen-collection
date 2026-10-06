@@ -1,0 +1,354 @@
+"""Virtual-credit purchases and duplicate-only exchanges, all settled atomically."""
+
+import secrets
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import Count, Q
+from django.utils import timezone
+
+from .catalog import RARITIES
+from .models import (
+    Auction,
+    Creature,
+    CreditMovement,
+    DailyOffer,
+    MarketGate,
+    OwnedCreature,
+    ShopPurchase,
+    TradeOffer,
+    User,
+    Wallet,
+)
+from .services import GameError
+
+SHOP_PRICES = {
+    "common": 3,
+    "uncommon": 6,
+    "rare": 12,
+    "epic": 25,
+    "legendary": 60,
+    "superlegend": 120,
+}
+MAX_BID = 10000
+
+
+def lock_market():
+    MarketGate.objects.get_or_create(pk=1)
+    return MarketGate.objects.select_for_update().get(pk=1)
+
+
+def lock_accounts(ids, *, require_verified=True):
+    ids = set(ids)
+    accounts = list(User.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+    if len(accounts) != len(ids):
+        raise GameError("Un de ces comptes n'existe plus.")
+    if require_verified and any(not u.is_active or not u.email_verified for u in accounts):
+        raise GameError("Les participants doivent avoir un compte actif et un email vérifié.")
+    return {
+        w.user_id: w
+        for w in Wallet.objects.select_for_update().filter(user_id__in=ids).order_by("user_id")
+    }
+
+
+def available_duplicates(user_id, creature_id, *, exclude_trade=None, exclude_auction=None):
+    owned = OwnedCreature.objects.filter(user_id=user_id, creature_id=creature_id).first()
+    if not owned:
+        return 0
+    trades = TradeOffer.objects.filter(
+        creator_id=user_id, offered_id=creature_id, status="pending", expires_at__gt=timezone.now()
+    )
+    auctions = Auction.objects.filter(seller_id=user_id, creature_id=creature_id, status="active")
+    if exclude_trade:
+        trades = trades.exclude(pk=exclude_trade)
+    if exclude_auction:
+        auctions = auctions.exclude(pk=exclude_auction)
+    return max(0, owned.count - 1 - trades.count() - auctions.count())
+
+
+def duplicate_cards(user):
+    cards = list(
+        user.collection.select_related("creature").filter(count__gte=2).order_by("creature__number")
+    )
+    trade_counts = dict(
+        TradeOffer.objects.filter(creator=user, status="pending", expires_at__gt=timezone.now())
+        .values("offered_id")
+        .annotate(total=Count("pk"))
+        .values_list("offered_id", "total")
+    )
+    auction_counts = dict(
+        Auction.objects.filter(seller=user, status="active")
+        .values("creature_id")
+        .annotate(total=Count("pk"))
+        .values_list("creature_id", "total")
+    )
+    for card in cards:
+        card.available = max(
+            0,
+            card.count
+            - 1
+            - trade_counts.get(card.creature_id, 0)
+            - auction_counts.get(card.creature_id, 0),
+        )
+    return [card for card in cards if card.available]
+
+
+def credit(wallet, kind, amount, reference):
+    if wallet.market_balance + amount < 0:
+        raise GameError("Tu n'as pas assez de crédits virtuels.")
+    CreditMovement.objects.create(
+        wallet=wallet, kind=kind, amount=amount, reference=reference, currency="market"
+    )
+    wallet.market_balance += amount
+    wallet.save(update_fields=["market_balance"])
+
+
+def add_copy(user_id, creature_id):
+    owned, created = OwnedCreature.objects.get_or_create(user_id=user_id, creature_id=creature_id)
+    if not created:
+        owned.count += 1
+        owned.save(update_fields=["count"])
+    return owned
+
+
+def remove_duplicate(user_id, creature_id):
+    owned = OwnedCreature.objects.get(user_id=user_id, creature_id=creature_id)
+    if owned.count < 2:
+        raise GameError("Tu dois conserver au moins un exemplaire de chaque Lumen.")
+    owned.count -= 1
+    if owned.appearance == "starlight" and owned.count < 4:
+        owned.appearance = "glow" if owned.count >= 2 else "natural"
+    if owned.appearance == "glow" and owned.count < 2:
+        owned.appearance = "natural"
+    owned.save(update_fields=["count", "appearance"])
+
+
+@transaction.atomic
+def daily_offer():
+    today = timezone.localdate()
+    existing = DailyOffer.objects.select_related("creature").filter(day=today).first()
+    if existing:
+        return existing
+    # The shop chooses the six rarity tiers equally; capsule probabilities are unchanged.
+    rarity = secrets.choice([r for r, _, _ in RARITIES])
+    candidates = list(Creature.objects.filter(rarity=rarity))
+    if not candidates:
+        raise GameError("La boutique est temporairement indisponible.")
+    creature = secrets.choice(candidates)
+    offer, _ = DailyOffer.objects.get_or_create(
+        day=today,
+        defaults={
+            "creature": creature,
+            "price": SHOP_PRICES[rarity],
+        },
+    )
+    return offer
+
+
+@transaction.atomic
+def buy_daily_offer(user, offer_id):
+    lock_market()
+    wallets = lock_accounts([user.pk])
+    offer = DailyOffer.objects.filter(pk=offer_id, day=timezone.localdate()).first()
+    if not offer:
+        raise GameError("Cette offre a expiré. Découvre le Lumen du jour.")
+    if ShopPurchase.objects.filter(user=user, offer=offer).exists():
+        return False
+    credit(wallets[user.pk], "shop", -offer.price, f"shop:{offer.pk}")
+    add_copy(user.pk, offer.creature_id)
+    ShopPurchase.objects.create(user=user, offer=offer)
+    return True
+
+
+@transaction.atomic
+def create_trade(user, recipient_id, offered_id, wanted_id, request_id=None):
+    lock_market()
+    if request_id and (
+        existing := TradeOffer.objects.filter(creator=user, request_id=request_id).first()
+    ):
+        return existing
+    if user.pk == recipient_id or offered_id == wanted_id:
+        raise GameError("Choisis un autre joueur et deux Lumens différents.")
+    lock_accounts([user.pk, recipient_id])
+    if available_duplicates(user.pk, offered_id) < 1:
+        raise GameError("Ce Lumen n'a aucun doublon disponible.")
+    if available_duplicates(recipient_id, wanted_id) < 1:
+        raise GameError("Ce joueur n'a aucun doublon disponible de ce Lumen.")
+    data = {"request_id": request_id} if request_id else {}
+    return TradeOffer.objects.create(
+        creator=user,
+        recipient_id=recipient_id,
+        offered_id=offered_id,
+        wanted_id=wanted_id,
+        expires_at=timezone.now() + timedelta(hours=48),
+        **data,
+    )
+
+
+@transaction.atomic
+def respond_trade(user, trade_id, action):
+    lock_market()
+    trade = TradeOffer.objects.filter(pk=trade_id).first()
+    if not trade or user.pk not in {trade.creator_id, trade.recipient_id}:
+        raise GameError("Cet échange n'est pas accessible.")
+    lock_accounts([trade.creator_id, trade.recipient_id], require_verified=action == "accept")
+    if action != "accept":
+        lock_accounts([user.pk])
+    if trade.status != "pending":
+        return False
+    if trade.expires_at <= timezone.now():
+        trade.status = "expired"
+        trade.save(update_fields=["status"])
+        return False
+    if action == "accept" and user.pk == trade.recipient_id:
+        if available_duplicates(trade.creator_id, trade.offered_id, exclude_trade=trade.pk) < 1:
+            raise GameError("Le doublon proposé n'est plus disponible.")
+        if available_duplicates(trade.recipient_id, trade.wanted_id) < 1:
+            raise GameError("Tu n'as plus de doublon disponible pour cet échange.")
+        remove_duplicate(trade.creator_id, trade.offered_id)
+        remove_duplicate(trade.recipient_id, trade.wanted_id)
+        add_copy(trade.creator_id, trade.wanted_id)
+        add_copy(trade.recipient_id, trade.offered_id)
+        trade.status = "accepted"
+    elif action == "decline" and user.pk == trade.recipient_id:
+        trade.status = "declined"
+    elif action == "cancel" and user.pk == trade.creator_id:
+        trade.status = "cancelled"
+    else:
+        raise GameError("Cette action n'est pas autorisée.")
+    trade.save(update_fields=["status"])
+    return True
+
+
+@transaction.atomic
+def create_auction(user, creature_id, starting_price, request_id=None):
+    lock_market()
+    lock_accounts([user.pk])
+    if request_id and (
+        existing := Auction.objects.filter(seller=user, request_id=request_id).first()
+    ):
+        return existing
+    if not 1 <= starting_price <= MAX_BID:
+        raise GameError("Le prix de départ doit être compris entre 1 et 10 000 crédits.")
+    if available_duplicates(user.pk, creature_id) < 1:
+        raise GameError("Seul un doublon disponible peut être mis aux enchères.")
+    data = {"request_id": request_id} if request_id else {}
+    return Auction.objects.create(
+        seller=user,
+        creature_id=creature_id,
+        starting_price=starting_price,
+        ends_at=timezone.now() + timedelta(hours=24),
+        **data,
+    )
+
+
+def refund_bid(auction, wallets):
+    if auction.highest_bidder_id and auction.current_bid:
+        credit(
+            wallets[auction.highest_bidder_id],
+            "refund",
+            auction.current_bid,
+            f"auction:{auction.pk}:bid:{auction.bid_version}",
+        )
+
+
+def finish_auction(auction):
+    ids = [auction.seller_id]
+    if auction.highest_bidder_id:
+        ids.append(auction.highest_bidder_id)
+    wallets = lock_accounts(ids, require_verified=False)
+    if not auction.highest_bidder_id:
+        auction.status = "expired"
+    elif (
+        not User.objects.filter(pk__in=ids, is_active=True, email_verified=True).count() == 2
+        or available_duplicates(auction.seller_id, auction.creature_id, exclude_auction=auction.pk)
+        < 1
+    ):
+        refund_bid(auction, wallets)
+        auction.status = "cancelled"
+    else:
+        remove_duplicate(auction.seller_id, auction.creature_id)
+        add_copy(auction.highest_bidder_id, auction.creature_id)
+        credit(wallets[auction.seller_id], "sale", auction.current_bid, f"auction:{auction.pk}")
+        auction.status = "sold"
+    auction.save(update_fields=["status"])
+
+
+@transaction.atomic
+def bid_on_auction(user, auction_id, amount):
+    lock_market()
+    auction = Auction.objects.filter(pk=auction_id).first()
+    if not auction:
+        raise GameError("Cette enchère n'existe plus.")
+    if auction.status != "active":
+        raise GameError("Cette enchère est terminée.")
+    if auction.ends_at <= timezone.now():
+        finish_auction(auction)
+        return False
+    if user.pk == auction.seller_id:
+        raise GameError("Tu ne peux pas enchérir sur ton propre Lumen.")
+    ids = [user.pk, auction.seller_id]
+    if auction.highest_bidder_id:
+        ids.append(auction.highest_bidder_id)
+    wallets = lock_accounts(ids)
+    minimum = auction.current_bid + 1 if auction.current_bid else auction.starting_price
+    if not minimum <= amount <= MAX_BID:
+        raise GameError(f"L'offre doit être comprise entre {minimum} et 10 000 crédits.")
+    already_reserved = auction.current_bid if auction.highest_bidder_id == user.pk else 0
+    if wallets[user.pk].market_balance + already_reserved < amount:
+        raise GameError("Tu n'as pas assez de crédits virtuels pour cette enchère.")
+    refund_bid(auction, wallets)
+    auction.bid_version += 1
+    credit(wallets[user.pk], "bid", -amount, f"auction:{auction.pk}:bid:{auction.bid_version}")
+    auction.highest_bidder = user
+    auction.current_bid = amount
+    auction.save(update_fields=["bid_version", "highest_bidder", "current_bid"])
+    return True
+
+
+@transaction.atomic
+def cancel_auction(user, auction_id):
+    lock_market()
+    auction = Auction.objects.filter(pk=auction_id, seller=user).first()
+    if not auction:
+        raise GameError("Cette enchère n'est pas accessible.")
+    lock_accounts([user.pk])
+    if auction.status != "active":
+        return False
+    if auction.ends_at <= timezone.now():
+        finish_auction(auction)
+        return False
+    if auction.highest_bidder_id:
+        raise GameError("Une enchère avec une offre ne peut plus être annulée.")
+    auction.status = "cancelled"
+    auction.save(update_fields=["status"])
+    return True
+
+
+@transaction.atomic
+def settle_market():
+    lock_market()
+    TradeOffer.objects.filter(status="pending", expires_at__lte=timezone.now()).update(
+        status="expired"
+    )
+    for auction in Auction.objects.filter(status="active", ends_at__lte=timezone.now()).order_by(
+        "pk"
+    ):
+        finish_auction(auction)
+
+
+@transaction.atomic
+def retire_market_user(user_id):
+    lock_market()
+    for auction in (
+        Auction.objects.filter(status="active")
+        .filter(Q(seller_id=user_id) | Q(highest_bidder_id=user_id))
+        .order_by("pk")
+    ):
+        ids = [auction.seller_id]
+        if auction.highest_bidder_id:
+            ids.append(auction.highest_bidder_id)
+        wallets = lock_accounts(ids, require_verified=False)
+        refund_bid(auction, wallets)
+        auction.status = "cancelled"
+        auction.save(update_fields=["status"])

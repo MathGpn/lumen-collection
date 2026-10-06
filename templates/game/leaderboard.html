@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Classement global · Lumen{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">LES EXPLORATEURS DE L'ARCHIPEL</div><h1>Chaque rencontre compte.</h1><p>Le classement global récompense les créatures différentes. Les doublons ne donnent aucun point. À égalité, les joueurs partagent le même rang.</p></div></div>
+<section class="progress-panel"><div><span class="mini-label">MA PLACE</span><h2>#{{ my_rank }}</h2><p>{{ my_score }} / {{ total_creatures }} créatures différentes</p></div><a class="button secondary" href="{% url 'collection' %}">Ma collection ↗</a><a class="text-link" href="{% url 'refuge' %}">Mon refuge ↗</a></section>
+<div class="leaderboard-list">
+{% for player in page %}
+<article class="leaderboard-row {% if player.pk == user.pk %}is-me{% endif %}">
+  <strong class="leaderboard-rank">#{{ player.rank }}</strong>
+  <div><h2>Explorateur #{{ player.pk }}{% if player.pk == user.pk %} · Toi{% endif %}</h2><p>{{ player.discovered }} / {{ total_creatures }} créatures différentes</p></div>
+  <div class="leaderboard-actions"><a class="button secondary small" href="{% url 'player_collection' player.pk %}">Collection ↗</a><a class="button secondary small" href="{% url 'player_refuge' player.pk %}">Refuge ↗</a></div>
+</article>
+{% empty %}<p class="empty-state">Les premières collections arrivent bientôt.</p>{% endfor %}
+</div>
+<nav class="pagination" aria-label="Pages du classement">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← Précédent</a>{% endif %}<span>Page {{ page.number }} / {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivant →</a>{% endif %}</nav>
+{% endblock %}

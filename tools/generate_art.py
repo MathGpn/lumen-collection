@@ -30,10 +30,12 @@ def draw_creature(index, slug, name, rarity, description, color, motif):
         ear = f'<ellipse cx="80" cy="98" rx="17" ry="24" fill="{color}" transform="rotate(-25 80 98)"/><ellipse cx="161" cy="98" rx="17" ry="24" fill="{color}" transform="rotate(25 161 98)"/>'
     eye_y = 130 + index % 3 * 2
     extras = ""
-    if rarity in ("rare", "legendary"):
+    if rarity in ("rare", "epic", "legendary", "superlegend"):
         extras = f'<g fill="{color}" opacity=".7"><path d="m48 87 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/><path d="m187 48 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/></g>'
-    if rarity == "legendary":
+    if rarity in ("legendary", "superlegend"):
         extras += '<ellipse cx="120" cy="116" rx="91" ry="72" fill="none" stroke="#dabb75" stroke-width="1.3" stroke-dasharray="3 7" transform="rotate(-22 120 116)"/><circle cx="39" cy="151" r="4" fill="#e3c382"/><circle cx="201" cy="79" r="4" fill="#e3c382"/>'
+    if rarity == "superlegend":
+        extras += '<circle cx="120" cy="116" r="99" fill="none" stroke="#d99bbe" stroke-width="2"/><path d="m120 7 5 12-5 12-5-12Z" fill="#edd083"/>'
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="title"><title id="title">{name}, esprit de Lumen</title>
 <defs><radialGradient id="halo"><stop stop-color="{color}" stop-opacity=".22"/><stop offset="1" stop-color="{color}" stop-opacity="0"/></radialGradient><linearGradient id="body" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fffef4"/><stop offset=".48" stop-color="{color}" stop-opacity=".52"/><stop offset="1" stop-color="{color}"/></linearGradient><filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="{color}" flood-opacity=".2"/></filter></defs>
 <circle cx="120" cy="126" r="104" fill="url(#halo)"/>{extras}<ellipse cx="120" cy="205" rx="48" ry="6" fill="{color}" opacity=".18"/>

@@ -56,7 +56,7 @@ class CreatureAdmin(ReadOnlyAdmin):
 
 @admin.register(Wallet)
 class WalletAdmin(ReadOnlyAdmin):
-    list_display = ("user", "balance")
+    list_display = ("user", "balance", "market_balance")
     search_fields = ("user__email",)
 
 
@@ -69,8 +69,8 @@ class DrawAdmin(ReadOnlyAdmin):
 
 @admin.register(CreditMovement)
 class MovementAdmin(ReadOnlyAdmin):
-    list_display = ("wallet", "kind", "amount", "created_at")
-    list_filter = ("kind",)
+    list_display = ("wallet", "currency", "kind", "amount", "created_at")
+    list_filter = ("currency", "kind")
 
 
 @admin.register(OwnedCreature)

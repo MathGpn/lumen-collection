@@ -11,18 +11,19 @@ def test_sound_controls_and_real_capsule_playback(
     page, live_server, login_player, fixed_draw, width
 ):
     page.set_viewport_size({"width": width, "height": 850})
-    toggle = page.get_by_role("button", name="Activer les effets sonores", exact=True)
+    toggle = page.get_by_role("button", name="Couper les effets sonores", exact=True)
     expect(toggle).to_be_visible()
-    expect(toggle).to_have_attribute("aria-pressed", "false")
+    expect(toggle).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("window.Howler._howls.length") == 0
-    toggle.click()
-    page.wait_for_function("() => window.Howler._howls[0]?.state() === 'loaded'")
-    page.wait_for_function("() => !window.Howler._howls[0].playing()")
     page.evaluate(
         """() => {
             window.playedSprites = [];
-            const sound = window.Howler._howls[0];
-            sound.on('play', id => window.playedSprites.push(sound._soundById(id)._sprite));
+            const init = window.Howl.prototype.init;
+            window.Howl.prototype.init = function (...args) {
+                const result = init.apply(this, args);
+                this.on('play', id => window.playedSprites.push(this._soundById(id)._sprite));
+                return result;
+            };
         }"""
     )
     open_capsule(page)
@@ -48,7 +49,7 @@ def test_sound_controls_and_real_capsule_playback(
 
 def test_unavailable_audio_does_not_block_the_game(page, login_player, fixed_draw):
     page.route("**/static/game/audio/effects*.wav", lambda route: route.abort())
-    page.get_by_role("button", name="Activer les effets sonores").click()
+    page.evaluate("window.LumenAudio.play('opening')")
     expect(page.get_by_role("button", name="Effets sonores indisponibles")).to_be_disabled()
     open_capsule(page)
     expect(page.locator("#result-name")).to_have_text("Mousse")

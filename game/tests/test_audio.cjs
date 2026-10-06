@@ -48,13 +48,14 @@ function page({ saved = null, blocked = false, loaded = true, throws = false, su
   };
 }
 
-test("default is silent, with no sound loaded until enabled", () => {
+test("default is enabled and loads only on the first effect", () => {
   const ui = page();
-  ui.window.LumenAudio.play("opening");
   assert.equal(ui.sounds.length, 0);
+  assert.equal(ui.elements.get("sound-toggle").attrs["aria-pressed"], "true");
+  ui.window.LumenAudio.play("opening");
+  assert.deepEqual(ui.sounds[0].plays, ["opening"]);
   ui.click();
-  assert.deepEqual(ui.sounds[0].plays, ["reveal-common"]);
-  assert.equal(JSON.parse(ui.storage.get("lumen.audio.v1")).enabled, true);
+  assert.equal(JSON.parse(ui.storage.get("lumen.audio.v1")).enabled, false);
 });
 
 test("volume and mute persist; muted, zero-volume and hidden pages never play", () => {
@@ -78,7 +79,7 @@ test("volume and mute persist; muted, zero-volume and hidden pages never play", 
 
 test("mute while loading cancels the queued preview", () => {
   const ui = page({ loaded: false });
-  ui.click();
+  ui.window.LumenAudio.play("opening");
   ui.click();
   ui.load();
   assert.deepEqual(ui.sounds[0].plays, []);
@@ -86,7 +87,6 @@ test("mute while loading cancels the queued preview", () => {
 
 test("only the latest effect is played when loading completes", () => {
   const ui = page({ loaded: false });
-  ui.click();
   ui.window.LumenAudio.play("opening");
   ui.window.LumenAudio.play("reveal-rare");
   ui.load();
@@ -96,26 +96,26 @@ test("only the latest effect is played when loading completes", () => {
 test("blocked or malformed storage leaves audio controllable", () => {
   for (const options of [{ blocked: true }, { saved: "invalid JSON" }]) {
     const ui = page(options);
-    ui.click();
+    ui.window.LumenAudio.play("reveal-common");
     assert.deepEqual(ui.sounds[0].plays, ["reveal-common"]);
   }
 });
 
 test("a load or constructor error disables audio without throwing", () => {
   const failedLoad = page();
-  failedLoad.click();
+  failedLoad.window.LumenAudio.play("opening");
   failedLoad.sounds[0].options.onloaderror();
   failedLoad.window.LumenAudio.play("opening");
   assert.equal(failedLoad.elements.get("sound-toggle").textContent, "Son indisponible");
   assert.equal(failedLoad.elements.get("sound-toggle").disabled, true);
   const failedConstructor = page({ throws: true });
-  assert.doesNotThrow(() => failedConstructor.click());
+  assert.doesNotThrow(() => failedConstructor.window.LumenAudio.play("opening"));
   assert.equal(failedConstructor.elements.get("sound-toggle").disabled, true);
 });
 
 test("muting from another tab immediately stops this tab", () => {
   const ui = page();
-  ui.click();
+  ui.window.LumenAudio.play("reveal-common");
   ui.storageEvent(JSON.stringify({ enabled: false, volume: 0.4 }));
   ui.window.LumenAudio.play("opening");
   assert.deepEqual(ui.sounds[0].plays, ["reveal-common"]);

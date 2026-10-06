@@ -160,9 +160,9 @@ class AccountTests(TestCase):
     def test_rarity_filter_and_pagination(self):
         self.client.force_login(self.user)
         response = self.client.get(reverse("collection"), {"rarete": "rare"})
-        self.assertEqual(len(response.context["creatures"]), 8)
+        self.assertEqual(len(response.context["creatures"]), 20)
         response = self.client.get(reverse("collection"), {"rarete": "invalid"})
-        self.assertEqual(len(response.context["creatures"]), 40)
+        self.assertEqual(len(response.context["creatures"]), 100)
         self.assertEqual(response.context["selected_rarity"], "")
         Wallet.objects.filter(user=self.user).update(balance=30)
         for _ in range(21):
@@ -177,9 +177,9 @@ class AccountTests(TestCase):
         for query in [{}, {"rarete": "legendary"}]:
             with self.subTest(query=query):
                 response = self.client.get(reverse("collection"), query)
-                self.assertEqual(len(response.context["progress_steps"]), 40)
+                self.assertEqual(len(response.context["progress_steps"]), 100)
                 self.assertEqual(sum(response.context["progress_steps"]), 20)
-                self.assertContains(response, 'aria-valuemax="40"')
+                self.assertContains(response, 'aria-valuemax="100"')
                 self.assertContains(response, 'aria-valuenow="20"')
                 self.assertContains(response, 'class="is-discovered"', count=20)
 

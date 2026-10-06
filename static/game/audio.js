@@ -11,10 +11,12 @@
     "reveal-common": [700, 550],
     "reveal-uncommon": [1400, 650],
     "reveal-rare": [2200, 850],
+    "reveal-epic": [5400, 1050],
     "reveal-legendary": [3300, 1250],
+    "reveal-superlegend": [6650, 1500],
     error: [4800, 350],
   };
-  let enabled = false;
+  let enabled = true;
   let volume = 0.4;
   let sound = null;
   let unavailable = false;
