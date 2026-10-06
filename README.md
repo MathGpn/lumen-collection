@@ -1,13 +1,13 @@
 # Lumen · Un monde à collectionner
 
-Jeu web gratuit en français : 40 créatures originales, quatre raretés et collection persistante. Django 5.2 LTS, Python 3.12, PostgreSQL, templates et JavaScript léger. Les achats ne sont pas activés.
+Jeu web gratuit en français : 100 créatures originales, six raretés, collection persistante et classement global. Django 5.2 LTS, Python 3.12, PostgreSQL, templates et JavaScript léger. Les achats ne sont pas activés.
 
 ## Lancer en local
 
 Avec Docker Desktop démarré, depuis ce dossier :
 
 ```powershell
-docker compose up --build -d --wait
+docker compose up --build
 ```
 
 Ouvrir `http://localhost:8000`. Django et PostgreSQL sont configurés automatiquement,
@@ -50,12 +50,12 @@ Les tests JavaScript utilisent Node.js et son lanceur intégré, sans dépendanc
 
 Le bouton **Son coupé / Son activé**, sous la navigation, active les effets des
 capsules : ouverture, révélation selon la rareté et erreur. Le volume et l'activation
-sont mémorisés dans ce navigateur ; le son est coupé à la première visite.
+sont mémorisés dans ce navigateur ; le son est activé à la première visite.
 Les onglets masqués restent silencieux. Aucun son ne démarre au chargement d'une page.
 
 [Howler.js 2.2.4](https://github.com/goldfire/howler.js/tree/v2.2.4) est fourni avec sa
 licence MIT dans `static/vendor/howler/`, sans CDN ni installation npm en production.
-Les six effets originaux sont inclus dans un sprite WAV et peuvent être régénérés
+Les huit effets originaux sont inclus dans un sprite WAV et peuvent être régénérés
 avec `uv run python tools/generate_audio.py`. Un problème audio laisse le jeu utilisable.
 
 Sentry est disponible pour le suivi des erreurs Django : renseigner `SENTRY_DSN`
@@ -117,7 +117,11 @@ Le refuge accepte uniquement les créatures du joueur ; la suppression du compte
 aussi ses récompenses, ses apparences et son refuge. La migration `0004` ajoute ces
 données sans modifier les tirages, exemplaires et crédits existants.
 
-Les 40 illustrations sont des SVG originaux intégrés. Pour les régénérer : `uv run python tools/generate_art.py`. Le catalogue initial est figé dans une migration ; modifier seulement `game/catalog.py` ne modifie pas les données déjà déployées.
+Les 100 illustrations sont des SVG originaux intégrés. Pour les régénérer : `uv run python tools/generate_art.py`. Le catalogue est figé dans les migrations ; modifier seulement `game/catalog.py` ne modifie pas les données déjà déployées. La migration `0007` ajoute 60 espèces sans changer les identifiants, les numéros ou les raretés des cartes existantes.
+
+Les probabilités par capsule sont : commun 60 %, peu commun 24 %, rare 10 %, épique 4 %, légendaire 1,5 %, super légendaire 0,5 %. Le serveur tire un entier parmi 1 000 valeurs équiprobables puis choisit uniformément une créature dans la rareté obtenue. La collection est affichée par rareté croissante, puis par numéro, avec un filtre pour chacune des six raretés.
+
+Le classement `/classement/` compte les espèces différentes, y compris les récompenses d'objectifs. Les doublons n'ajoutent pas de points, les égalités partagent un rang et les comptes inactifs sont exclus. Tous les joueurs connectés peuvent consulter les collections et refuges via les liens du classement. Les profils affichent un numéro d'explorateur, jamais une adresse email. Les visites ne permettent pas de modifier le refuge ou les apparences d'un autre joueur.
 
 ## Publication
 

@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import views
+from . import market_views, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -11,9 +11,34 @@ urlpatterns = [
     path("objectifs/<slug:code>/recevoir/", views.objective_reward, name="objective_reward"),
     path("collection/<int:creature_id>/apparence/", views.appearance, name="appearance"),
     path("refuge/", views.refuge, name="refuge"),
+    path("classement/", views.leaderboard, name="leaderboard"),
+    path("joueurs/<int:player_id>/collection/", views.collection, name="player_collection"),
+    path("joueurs/<int:player_id>/refuge/", views.refuge, name="player_refuge"),
     path("historique/", views.history, name="history"),
     path("tirage/", views.draw, name="draw"),
     path("bonus/", views.daily, name="daily"),
+    path("defi/recevoir/", views.challenge_reward, name="challenge_reward"),
+    path("echos/", views.echoes, name="echoes"),
+    path("echos/actualites/", views.discovery_updates, name="discovery_updates"),
+    path(
+        "marche/mission/recevoir/", market_views.market_mission_reward, name="market_mission_reward"
+    ),
+    path("marche/", market_views.marketplace, name="marketplace"),
+    path("marche/boutique/<int:offer_id>/acheter/", market_views.shop_buy, name="shop_buy"),
+    path("marche/echanges/proposer/", market_views.trade_create, name="trade_create"),
+    path(
+        "marche/echanges/<int:trade_id>/<slug:action>/",
+        market_views.trade_respond,
+        name="trade_respond",
+    ),
+    path("marche/encheres/creer/", market_views.auction_create, name="auction_create"),
+    path("marche/encheres/<int:auction_id>/offrir/", market_views.auction_bid, name="auction_bid"),
+    path(
+        "marche/encheres/<int:auction_id>/annuler/",
+        market_views.auction_cancel,
+        name="auction_cancel",
+    ),
+    path("joueurs/<int:player_id>/<slug:kind>/", market_views.social_action, name="social_action"),
     path("regles/", views.rules, name="rules"),
     path("confidentialite/", views.privacy, name="privacy"),
     path("compte/", views.account, name="account"),

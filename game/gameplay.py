@@ -1,8 +1,9 @@
 from django.db import transaction
 from django.db.models import F
+from django.utils import timezone
 
 from .analytics import track
-from .models import Creature, ObjectiveClaim, OwnedCreature, Refuge, RefugeSlot
+from .models import Creature, ObjectiveClaim, OwnedCreature, Refuge, RefugeSlot, SocialAction
 from .progression import (
     APPEARANCES,
     OBJECTIVES,
@@ -103,6 +104,9 @@ def save_refuge(user, name, theme, decoration, companion_ids):
         RefugeSlot(refuge=refuge, position=position, companion=collection[pk])
         for position, pk in enumerate(companion_ids, 1)
         if pk is not None
+    )
+    SocialAction.objects.get_or_create(
+        user=user, target=None, kind="refuge", day=timezone.localdate()
     )
     track(
         user.pk,

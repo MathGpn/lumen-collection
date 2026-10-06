@@ -11,9 +11,12 @@
   <link rel="stylesheet" href="{% static 'game/style.css' %}">
   <link rel="stylesheet" href="{% static 'game/gameplay.css' %}">
   <link rel="stylesheet" href="{% static 'game/audio.css' %}">
+  <link rel="stylesheet" href="{% static 'game/portal.css' %}">
+  <link rel="stylesheet" href="{% static 'game/market.css' %}">
   <script src="{% static 'vendor/howler/howler.core.min.js' %}" defer></script>
   <script src="{% static 'game/audio.js' %}" defer></script>
   <script src="{% static 'game/app.js' %}" defer></script>
+  {% if user.is_authenticated %}<script src="{% static 'game/echoes.js' %}" defer></script>{% endif %}
 </head>
 <body>
 <a class="skip-link" href="#main">Aller au contenu</a>
@@ -25,11 +28,15 @@
       <a href="{% url 'collection' %}" {% if request.resolver_match.url_name == 'collection' %}aria-current="page"{% endif %}>Collection</a>
       <a href="{% url 'objectives' %}" {% if request.resolver_match.url_name == 'objectives' %}aria-current="page"{% endif %}>Objectifs</a>
       <a href="{% url 'refuge' %}" {% if request.resolver_match.url_name == 'refuge' %}aria-current="page"{% endif %}>Refuge</a>
+      <a href="{% url 'leaderboard' %}" {% if request.resolver_match.url_name == 'leaderboard' %}aria-current="page"{% endif %}>Classement</a>
+      <a href="{% url 'echoes' %}" {% if request.resolver_match.url_name == 'echoes' %}aria-current="page"{% endif %}>Échos</a>
+      <a href="{% url 'marketplace' %}" {% if request.resolver_match.url_name == 'marketplace' %}aria-current="page"{% endif %}>Marché</a>
       <a href="{% url 'rules' %}" {% if request.resolver_match.url_name == 'rules' %}aria-current="page"{% endif %}>Le jeu</a>
     </nav>
     <div class="nav-account">
     {% if user.is_authenticated %}
-      <span class="credit-pill"><span aria-hidden="true">✧</span> <strong data-balance>{{ credit_balance }}</strong><span class="credit-word"> crédits</span></span>
+      <span class="credit-pill" title="Éclats pour ouvrir les capsules"><span aria-hidden="true">✧</span> <strong data-balance>{{ credit_balance }}</strong><span class="credit-word"> éclats</span></span>
+      <span class="credit-pill"><strong data-market-balance>{{ market_balance }}</strong> crédits</span>
       <a class="account-link" href="{% url 'account' %}" aria-label="Mon compte">Mon compte <span aria-hidden="true">↗</span></a>
     {% else %}
       <a class="account-link" href="{% url 'login' %}">Connexion</a>
@@ -38,11 +45,12 @@
     </div>
   </div>
   <div class="audio-bar" id="audio-controls" data-audio-src="{% static 'game/audio/effects.wav' %}" hidden>
-    <button type="button" class="sound-toggle" id="sound-toggle" aria-pressed="false" aria-label="Activer les effets sonores">Son coupé</button>
+    <button type="button" class="sound-toggle" id="sound-toggle" aria-pressed="true" aria-label="Couper les effets sonores">Son activé</button>
     <label class="sound-volume" for="sound-volume">Volume <input id="sound-volume" type="range" min="0" max="100" step="5" value="40" aria-valuetext="40 %"></label>
   </div>
 </header>
 <main id="main" class="page-shell">
+  {% if user.is_authenticated %}<aside id="discovery-notification" class="discovery-notification" data-url="{% url 'discovery_updates' %}" data-cursor="{{ discovery_cursor }}" hidden><div role="status" aria-live="polite" id="discovery-notification-text"></div><a class="text-link" href="{% url 'echoes' %}">Voir les Échos ↗</a><button id="discovery-dismiss" type="button" aria-label="Fermer la notification">×</button></aside>{% endif %}
   {% if messages %}<div class="messages" aria-live="polite">{% for message in messages %}<div class="notice {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
   {% if user.is_authenticated and not user.email_verified %}
   <div class="verification-notice"><div><strong>Ta première aventure t'attend.</strong><br>Vérifie ton adresse email pour débloquer les tirages et ton bonus quotidien.</div><form method="post" action="{% url 'resend_verification' %}">{% csrf_token %}<button class="button secondary small">Renvoyer l'email</button></form></div>

@@ -14,11 +14,13 @@ EFFECTS = [
     (2200, 850, [587.33, 739.99, 880, 1174.66]),
     (3300, 1250, [523.25, 659.25, 783.99, 1046.50, 1318.51]),
     (4800, 350, [349.23, 293.66]),
+    (5400, 1050, [440, 554.37, 659.25, 880, 1108.73]),
+    (6650, 1500, [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98, 2093]),
 ]
 
 
 def main():
-    samples = [0.0] * int(RATE * 5.4)
+    samples = [0.0] * int(RATE * 8.4)
     for offset, duration, notes in EFFECTS:
         start = round(offset * RATE / 1000)
         count = round(duration * RATE / 1000)
@@ -47,7 +49,7 @@ def main():
         output.writeframes(
             b"".join(struct.pack("<h", round(max(-1, min(1, value)) * 32767)) for value in samples)
         )
-    print(f"Generated {target.name}: {target.stat().st_size} bytes, 6 effects.")
+    print(f"Generated {target.name}: {target.stat().st_size} bytes, {len(EFFECTS)} effects.")
 
 
 if __name__ == "__main__":

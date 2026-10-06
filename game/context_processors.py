@@ -1,7 +1,7 @@
 from django.conf import settings
 
 from .catalog import RARITIES
-from .models import Creature
+from .models import Creature, Discovery
 from .services import game_state
 
 
@@ -18,4 +18,7 @@ def game_context(request):
     if request.user.is_authenticated:
         context.update(game_state(request.user))
         context["credit_balance"] = context["balance"]
+        context["discovery_cursor"] = (
+            Discovery.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+        )
     return context

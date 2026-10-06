@@ -1,23 +1,33 @@
 {% extends 'base.html' %}{% load static %}
-{% block title %}Mon refuge · Lumen{% endblock %}
+{% block title %}{% if read_only %}Refuge · Explorateur #{{ owner.pk }}{% else %}Mon refuge{% endif %} · Lumen{% endblock %}
 {% block content %}
-<div class="page-heading"><div><div class="eyebrow">UN PETIT COIN RIEN QU'À TOI</div><h1>{{ refuge.name }}.</h1><p>Six places pour tes compagnons préférés. Un endroit pour les retrouver.</p></div><a class="button secondary" href="#refuge-editor">Aménager mon refuge ↓</a></div>
+{% if read_only %}<div class="notice">Refuge de l’explorateur #{{ owner.pk }} · <a class="text-link" href="{% url 'player_collection' owner.pk %}">Voir sa collection ↗</a> · <a class="text-link" href="{% url 'leaderboard' %}">Classement</a></div>{% endif %}<div class="page-heading"><div><div class="eyebrow">UN PETIT COIN RIEN QU'À TOI</div><h1>{{ refuge.name }}.</h1><p>Six places pour tes compagnons préférés. Un endroit pour les retrouver.</p></div>{% if not read_only %}<a class="button secondary" href="#refuge-editor">Aménager mon refuge ↓</a>{% endif %}</div>
 <section class="refuge-scene theme-{{ refuge.theme }} decoration-{{ refuge.decoration }}" aria-label="{{ refuge.get_theme_display }} avec {{ refuge.get_decoration_display }}">
   <div class="refuge-sky" aria-hidden="true"><span class="refuge-sun"></span><span class="refuge-cloud cloud-left"></span><span class="refuge-cloud cloud-right"></span><span class="refuge-stars">✧ · ✦ · ✧</span></div>
   <div class="refuge-island" aria-hidden="true"></div><div class="refuge-path" aria-hidden="true"></div>
   <div class="refuge-ornaments" aria-hidden="true"><span class="ornament ornament-one"></span><span class="ornament ornament-two"></span><span class="ornament ornament-three"></span><span class="ornament ornament-four"></span><span class="ornament ornament-five"></span></div>
   {% for seat in scene_slots %}
-  <a class="refuge-seat seat-{{ seat.position }} {% if seat.slot %}occupied{% else %}empty-seat{% endif %}" href="#id_slot_{{ seat.position }}" aria-label="Modifier l'emplacement {{ seat.position }}{% if seat.slot %}, {{ seat.slot.companion.creature.name }}{% else %}, libre{% endif %}">
+  <a class="refuge-seat seat-{{ seat.position }} {% if seat.slot %}occupied{% else %}empty-seat{% endif %}" href="{% if read_only %}{% url 'player_collection' owner.pk %}{% else %}#id_slot_{{ seat.position }}{% endif %}" aria-label="{% if read_only %}Emplacement{% else %}Modifier l'emplacement{% endif %} {{ seat.position }}{% if seat.slot %}, {{ seat.slot.companion.creature.name }}{% else %}, libre{% endif %}">
     {% if seat.slot %}<div class="refuge-companion appearance-{{ seat.slot.companion.appearance }}"><span class="cosmetic-sparkles" aria-hidden="true">✧ ✦ ✧</span><img src="{% static seat.slot.companion.creature.image_path %}" alt="" width="180" height="180"></div><span class="seat-caption">{{ seat.slot.companion.creature.name }}</span>{% else %}<span class="empty-seat-mark" aria-hidden="true">+</span><span class="seat-caption">Place {{ seat.position }}</span>{% endif %}
   </a>
   {% endfor %}
-  <span class="refuge-scene-label">{{ refuge.get_theme_display }} · Ton refuge personnel</span>
+  <span class="refuge-scene-label">{{ refuge.get_theme_display }} · {% if read_only %}Explorateur #{{ owner.pk }}{% else %}Ton refuge personnel{% endif %}</span>
 </section>
 <p class="refuge-story"><span aria-hidden="true">✦</span> {{ refuge_story }}</p>
+{% if read_only %}
+<section class="social-panel" aria-label="Rencontrer cet explorateur">
+  <form id="refuge-visit-form" method="post" action="{% url 'social_action' owner.pk 'visit' %}">{% csrf_token %}<button class="button secondary small" {% if not email_verified %}disabled{% endif %}>Valider ma visite</button></form><span id="visit-status" role="status"></span>
+  <form method="post" action="{% url 'social_action' owner.pk 'encourage' %}">{% csrf_token %}<button class="button secondary small" {% if encouraged or not email_verified %}disabled{% endif %}>{% if encouraged %}Encouragement envoyé aujourd'hui ✓{% else %}Envoyer un encouragement ♡{% endif %}</button></form>
+  <a class="button secondary small" href="{% url 'marketplace' %}?player={{ owner.pk }}#echanges">Échanger un doublon ⇄</a><p class="tiny">Un encouragement par joueur et par jour. Chaque visite d'un refuge différent peut compter pour le défi du jour.</p>
+</section>
+<script src="{% static 'game/social.js' %}" defer></script>
+{% endif %}
+{% if encouragements %}<section class="social-panel"><strong>Un peu de douceur pour ce refuge ♡</strong><div class="encouragement-list">{% for encouragement in encouragements %}<a class="text-link" href="{% url 'player_refuge' encouragement.user_id %}">Explorateur #{{ encouragement.user_id }} · {{ encouragement.day|date:'d/m' }}</a>{% endfor %}</div></section>{% endif %}
+{% if not read_only %}
 {% if not discovered %}<div class="notice">Ta première créature pourra bientôt s'installer ici. <a class="text-link" href="{% url 'play' %}">Ouvrir une capsule →</a></div>{% endif %}
 <div class="refuge-layout">
   <section class="refuge-editor form-panel" id="refuge-editor"><div class="eyebrow">FAIS COMME CHEZ TOI</div><h2>Aménager mon refuge</h2><p>Choisis une ambiance et installe tes compagnons. Leurs apparences suivent tes choix dans la collection.</p>
-    <form method="post">{% csrf_token %}
+    <form method="post" action="{% url 'refuge' %}">{% csrf_token %}
       {% if form.non_field_errors %}<div class="field-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       <div class="refuge-settings">{% for field in setting_fields %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="field-errors" role="alert">{{ field.errors }}</div>{% endif %}</div>{% endfor %}</div>
       <h3>Mes six compagnons</h3><p class="tiny">Chaque esprit occupe une place. Tu peux laisser des emplacements libres.</p>
@@ -31,4 +41,7 @@
     <a class="text-link" href="{% url 'collection' %}">Choisir les apparences →</a>
   </aside>
 </div>
+{{ companion_options|json_script:"refuge-companions" }}
+<script src="{% static 'game/refuge.js' %}" defer></script>
+{% endif %}
 {% endblock %}

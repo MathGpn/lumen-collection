@@ -69,7 +69,7 @@ class DeleteAccountForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
     )
     confirm = forms.BooleanField(
-        label="Je comprends que ma collection et mes crédits seront supprimés définitivement."
+        label="Je comprends que ma collection, mes éclats et mes crédits seront supprimés."
     )
 
     def __init__(self, user, *args, **kwargs):
@@ -104,8 +104,15 @@ class RefugeForm(forms.Form):
             (value, label) for value, label, n in REFUGE_DECORATIONS if discovered >= n
         ]
         for position in range(1, REFUGE_CAPACITY + 1):
+            occupied_elsewhere = [
+                value
+                for key, value in self.initial.items()
+                if key.startswith("slot_") and key != f"slot_{position}" and value
+            ]
             self.fields[f"slot_{position}"] = CompanionChoiceField(
-                queryset=collection.order_by("creature__number"),
+                queryset=(
+                    collection if self.is_bound else collection.exclude(pk__in=occupied_elsewhere)
+                ).order_by("creature__number"),
                 label=f"Emplacement {position}",
                 required=False,
                 empty_label="Laisser libre",

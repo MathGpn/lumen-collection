@@ -9,15 +9,16 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, PasswordResetView
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.db.models import Count, F, Window
+from django.db.models.functions import Rank
 from django.http import HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .analytics import analytics_id, track
-from .catalog import RARITIES
+from .catalog import RARITIES, RARITY_ORDER
 from .forms import (
     AnalyticsConsentForm,
     DeleteAccountForm,
@@ -26,7 +27,7 @@ from .forms import (
     SignupForm,
 )
 from .gameplay import claim_objective, objective_cards, save_refuge, set_appearance
-from .models import Creature, CreditMovement, Draw, Refuge, User
+from .models import Creature, CreditMovement, Discovery, Draw, Refuge, SocialAction, User
 from .progression import (
     APPEARANCES,
     REFUGE_CAPACITY,
@@ -39,6 +40,7 @@ from .services import (
     EmailNotVerified,
     GameError,
     claim_daily,
+    claim_daily_challenge,
     consume_rate,
     game_state,
     perform_draw,
@@ -263,7 +265,7 @@ def daily(request):
         granted, _ = claim_daily(request.user)
         messages.success(
             request,
-            "+3 crédits ! Bonne exploration."
+            "Ton bonus du jour est réclamé : 5 capsules au total !"
             if granted
             else "Tu as déjà reçu ton bonus aujourd'hui.",
         )
@@ -273,13 +275,72 @@ def daily(request):
 
 
 @login_required
-def collection(request):
-    track(request.user.pk, "collection_viewed")
+@require_POST
+def challenge_reward(request):
+    if limited(request, "challenge", 10, 60, request.user.pk):
+        return too_many()
+    try:
+        granted, _ = claim_daily_challenge(request.user)
+        messages.success(
+            request,
+            "+2 capsules ! Défi quotidien terminé."
+            if granted
+            else "Tu as déjà reçu la récompense du défi aujourd'hui.",
+        )
+    except GameError as exc:
+        messages.error(request, str(exc))
+    return redirect("play")
+
+
+def visible_discoveries():
+    return Discovery.objects.filter(source="draw", companion__user__is_active=True).select_related(
+        "companion__user", "companion__creature"
+    )
+
+
+@login_required
+def echoes(request):
+    page = Paginator(visible_discoveries(), 30).get_page(request.GET.get("page"))
+    return render(request, "game/echoes.html", {"page": page})
+
+
+@login_required
+def discovery_updates(request):
+    try:
+        after = int(request.GET.get("after", "0"))
+        if not 0 <= after <= 9223372036854775807:
+            raise ValueError
+    except (ValueError, TypeError):
+        return JsonResponse({"error": "Curseur invalide."}, status=400)
+    events = list(visible_discoveries().filter(pk__gt=after).order_by("pk")[:50])
+    return JsonResponse(
+        {
+            "cursor": events[-1].pk if events else after,
+            "events": [
+                {
+                    "id": event.pk,
+                    "player": event.companion.user_id,
+                    "name": event.companion.creature.name,
+                    "rarity": event.companion.creature.get_rarity_display(),
+                }
+                for event in events
+                if event.companion.user_id != request.user.pk
+            ],
+        }
+    )
+
+
+@login_required
+def collection(request, player_id=None):
+    owner = get_object_or_404(User, pk=player_id, is_active=True) if player_id else request.user
+    read_only = owner.pk != request.user.pk
+    if not read_only:
+        track(request.user.pk, "collection_viewed")
     rarity = request.GET.get("rarete", "")
     if rarity not in {r for r, _, _ in RARITIES}:
         rarity = ""
-    owned = {item.creature_id: item for item in request.user.collection.all()}
-    creatures = list(Creature.objects.all())
+    owned = {item.creature_id: item for item in owner.collection.all()}
+    creatures = sorted(Creature.objects.all(), key=lambda c: (RARITY_ORDER[c.rarity], c.number))
     progress_steps = [creature.pk in owned for creature in creatures]
     for creature in creatures:
         item = owned.get(creature.pk)
@@ -297,6 +358,8 @@ def collection(request):
             "discovered": len(owned),
             "copies": sum(item.count for item in owned.values()),
             "progress_steps": progress_steps,
+            "owner": owner,
+            "read_only": read_only,
         },
     )
 
@@ -339,10 +402,14 @@ def appearance(request, creature_id):
 
 
 @login_required
-def refuge(request):
-    if request.method == "GET":
+def refuge(request, player_id=None):
+    owner = get_object_or_404(User, pk=player_id, is_active=True) if player_id else request.user
+    read_only = owner.pk != request.user.pk
+    if player_id and request.method != "GET":
+        return HttpResponse(status=405)
+    if request.method == "GET" and not read_only:
         track(request.user.pk, "refuge_viewed")
-    home = Refuge.objects.filter(user=request.user).first() or Refuge(user=request.user)
+    home = Refuge.objects.filter(user=owner).first() or Refuge(user=owner)
     slots = (
         {slot.position: slot for slot in home.slots.select_related("companion__creature")}
         if home.pk
@@ -350,9 +417,7 @@ def refuge(request):
     )
     initial = {"name": home.name, "theme": home.theme, "decoration": home.decoration}
     initial.update({f"slot_{position}": slot.companion_id for position, slot in slots.items()})
-    form = RefugeForm(
-        request.user, request.POST if request.method == "POST" else None, initial=initial
-    )
+    form = RefugeForm(owner, request.POST if request.method == "POST" else None, initial=initial)
     if request.method == "POST":
         if limited(request, "refuge", 30, 60, request.user.pk):
             return too_many()
@@ -373,7 +438,7 @@ def refuge(request):
             else:
                 messages.success(request, "Ton refuge est prêt à accueillir tes compagnons.")
                 return redirect("refuge")
-    discovered = request.user.collection.count()
+    discovered = owner.collection.count()
     fields = list(form)
     return render(
         request,
@@ -388,6 +453,42 @@ def refuge(request):
             "themes": unlocked_options(REFUGE_THEMES, discovered),
             "decorations": unlocked_options(REFUGE_DECORATIONS, discovered),
             "discovered": discovered,
+            "owner": owner,
+            "read_only": read_only,
+            "companion_options": [
+                {
+                    "value": str(item.pk),
+                    "label": f"{item.creature.name} · {item.creature.get_rarity_display()}",
+                }
+                for item in owner.collection.select_related("creature").order_by("creature__number")
+            ],
+            "encouraged": SocialAction.objects.filter(
+                user=request.user, target=owner, kind="encourage", day=timezone.localdate()
+            ).exists(),
+            "encouragements": SocialAction.objects.filter(target=owner, kind="encourage")
+            .select_related("user")
+            .order_by("-created_at")[:10],
+        },
+    )
+
+
+@login_required
+def leaderboard(request):
+    players = (
+        User.objects.filter(is_active=True)
+        .annotate(discovered=Count("collection", distinct=True))
+        .order_by("-discovered", "pk")
+    )
+    ranked = players.annotate(rank=Window(expression=Rank(), order_by=F("discovered").desc()))
+    page = Paginator(ranked, 30).get_page(request.GET.get("page"))
+    score = request.user.collection.count()
+    return render(
+        request,
+        "game/leaderboard.html",
+        {
+            "page": page,
+            "my_score": score,
+            "my_rank": 1 + players.filter(discovered__gt=score).count(),
         },
     )
 
@@ -408,6 +509,9 @@ def account(request):
             return too_many()
         if form.is_valid():
             with transaction.atomic():
+                from .market import lock_market
+
+                lock_market()
                 user = User.objects.select_for_update().get(pk=request.user.pk)
                 # Recheck inside the lock in case a concurrent reset changed the password.
                 if not user.check_password(form.cleaned_data["password"]):
@@ -484,7 +588,9 @@ def metrics(request):
             "returning": len(current & prior),
             "prior": len(prior),
             "draw_count": Draw.objects.count(),
-            "daily_count": CreditMovement.objects.filter(kind="daily", grant_date=today).count(),
+            "daily_count": CreditMovement.objects.filter(
+                kind="daily", currency="capsule", grant_date=today
+            ).count(),
             "rarity_counts": Draw.objects.values("creature__rarity").annotate(total=Count("id")),
         },
     )
