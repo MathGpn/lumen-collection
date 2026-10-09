@@ -5,10 +5,10 @@ from django.db.models import Sum
 
 
 def flush_deferred_constraints(schema_editor):
-    # PostgreSQL cannot create indexes while inserts still have deferred FK triggers.
+    # PostgreSQL queues deferred FK checks for data writes. Run them before the
+    # next schema operation, while keeping the entire migration atomic.
     if schema_editor.connection.vendor == "postgresql":
         schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
-        schema_editor.execute("SET CONSTRAINTS ALL DEFERRED")
 
 
 def split_balances(apps, schema_editor):

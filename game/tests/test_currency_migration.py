@@ -39,5 +39,21 @@ class CurrencyMigrationTests(TransactionTestCase):
                 self.assertEqual(market_total["total"], 0)
                 self.assertEqual(entries.filter(kind="transition").count(), 2)
                 self.assertEqual(entries.get(reference="legacy").currency, "market")
+            # PostgreSQL also queues FK checks during the reverse data writes.
+            # Exercise schema changes in both directions with populated ledgers.
+            executor = MigrationExecutor(connection)
+            executor.migrate(previous)
+            old_apps = executor.loader.project_state(previous).apps
+            for pk, balance, discrepancy in wallets:
+                old_wallet = old_apps.get_model("game", "Wallet").objects.get(pk=pk)
+                self.assertEqual(old_wallet.balance, balance)
+                old_entries = old_apps.get_model("game", "CreditMovement").objects.filter(
+                    wallet_id=pk
+                )
+                self.assertFalse(old_entries.filter(kind="transition").exists())
+                self.assertEqual(
+                    balance - old_entries.aggregate(total=Sum("amount"))["total"], discrepancy
+                )
+            MigrationExecutor(connection).migrate(current)
         finally:
             MigrationExecutor(connection).migrate(current)
