@@ -116,9 +116,7 @@ def test_encouragement_challenge_and_received_message(page, live_server, login_p
     expect(page.locator("[data-balance]").first).to_have_text("12")
     switch_player(page, other, live_server.url)
     page.goto(f"{live_server.url}/refuge/")
-    expect(
-        page.get_by_role("link", name=f"Explorateur #{sender.pk} ·", exact=False)
-    ).to_be_visible()
+    expect(page.get_by_role("link", name=f"{sender.display_name} ·", exact=False)).to_be_visible()
 
 
 @pytest.mark.parametrize("width", [390, 1280], ids=["mobile", "desktop"])

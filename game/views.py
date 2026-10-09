@@ -23,6 +23,7 @@ from .forms import (
     AnalyticsConsentForm,
     DeleteAccountForm,
     EmailAuthenticationForm,
+    NicknameForm,
     RefugeForm,
     SignupForm,
 )
@@ -36,6 +37,7 @@ from .progression import (
     refuge_story,
     unlocked_options,
 )
+from .reactions import reaction_options
 from .services import (
     EmailNotVerified,
     GameError,
@@ -96,7 +98,7 @@ def signup(request):
             try:
                 user = form.save()
             except IntegrityError:
-                form.add_error("email", "Cette adresse est déjà utilisée.")
+                form.add_error(None, "Cette adresse email ou ce pseudo est déjà utilisé.")
             else:
                 login(request, user)
                 track(user.pk, "account_created", identity=user.pk)
@@ -301,6 +303,9 @@ def visible_discoveries():
 @login_required
 def echoes(request):
     page = Paginator(visible_discoveries(), 30).get_page(request.GET.get("page"))
+    options = reaction_options(list(page), request.user)
+    for event in page:
+        event.reaction_options = options[event.pk]
     return render(request, "game/echoes.html", {"page": page})
 
 
@@ -320,6 +325,7 @@ def discovery_updates(request):
                 {
                     "id": event.pk,
                     "player": event.companion.user_id,
+                    "player_name": event.companion.user.display_name,
                     "name": event.companion.creature.name,
                     "rarity": event.companion.creature.get_rarity_display(),
                 }
@@ -349,12 +355,16 @@ def collection(request, player_id=None):
         creature.appearances = unlocked_options(APPEARANCES, creature.owned_count)
     if rarity in dict((r, label) for r, label, _ in RARITIES):
         creatures = [c for c in creatures if c.rarity == rarity]
+    search = request.GET.get("q", "").strip()[:60]
+    if search:
+        creatures = [c for c in creatures if search.casefold() in c.name.casefold()]
     return render(
         request,
         "game/collection.html",
         {
             "creatures": creatures,
             "selected_rarity": rarity,
+            "search": search,
             "discovered": len(owned),
             "copies": sum(item.count for item in owned.values()),
             "progress_steps": progress_steps,
@@ -555,6 +565,24 @@ def analytics_preferences(request):
 
 def rules(request):
     return render(request, "game/rules.html")
+
+
+@login_required
+def nickname(request):
+    form = NicknameForm(request.POST if request.method == "POST" else None, instance=request.user)
+    if request.method == "POST":
+        if limited(request, "nickname", 15, 60, request.user.pk):
+            return too_many()
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    form.save()
+            except IntegrityError:
+                form.add_error("nickname", "Ce pseudo est déjà utilisé.")
+            else:
+                messages.success(request, "Ton pseudo est enregistré.")
+                return redirect("account")
+    return render(request, "game/nickname.html", {"form": form})
 
 
 def privacy(request):

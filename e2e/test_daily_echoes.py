@@ -65,7 +65,7 @@ def test_other_players_receive_echo_notification(page, live_server, login_player
         perform_draw(discoverer, uuid.uuid4())
     page.reload()
     expect(page.locator(".echo-card")).to_have_count(1)
-    page.get_by_role("link", name=f"Explorateur #{discoverer.pk}", exact=True).click()
+    page.get_by_role("link", name=f"{discoverer.display_name}", exact=True).click()
     expect(page.get_by_role("heading", name="Éternité", exact=True)).to_be_visible()
 
 

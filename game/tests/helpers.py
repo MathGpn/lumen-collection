@@ -1,3 +1,5 @@
+from hashlib import sha256
+
 from game.catalog import CATALOG
 from game.models import Creature, User
 
@@ -5,7 +7,12 @@ PASSWORD = "Jardin!Lumineux2026"
 
 
 def make_user(email="explorateur@example.com", verified=True):
-    return User.objects.create_user(email, PASSWORD, email_verified=verified)
+    return User.objects.create_user(
+        email,
+        PASSWORD,
+        email_verified=verified,
+        nickname="Joueur_" + sha256(email.encode()).hexdigest()[:10],
+    )
 
 
 def seed_catalog():

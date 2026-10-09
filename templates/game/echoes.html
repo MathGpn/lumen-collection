@@ -4,12 +4,13 @@
 <div class="page-heading"><div><div class="eyebrow">LES RENCONTRES QUI FONT BRILLER L'ARCHIPEL</div><h1>Échos de l'archipel.</h1><p>Une première rencontre légendaire ou super légendaire ? Tout l'archipel en entend parler. Les doublons gardent leur petit secret.</p></div><a class="button secondary" href="{% url 'play' %}">Ouvrir une capsule ↗</a></div>
 <div class="echoes-list">
 {% for event in page %}
-<article class="echo-card {{ event.companion.creature.rarity }}">
+<article id="echo-{{ event.pk }}" class="echo-card {{ event.companion.creature.rarity }}">
   <div class="echo-portrait"><img src="{% static event.companion.creature.image_path %}" alt="{{ event.companion.creature.name }}" width="120" height="120" loading="lazy"></div>
-  <div class="echo-content"><span class="rarity {{ event.companion.creature.rarity }}">{{ event.companion.creature.get_rarity_display }}</span><h2>Une nouvelle lumière : {{ event.companion.creature.name }}.</h2><p><a class="text-link" href="{% url 'player_collection' event.companion.user_id %}">Explorateur #{{ event.companion.user_id }}</a>{% if event.companion.user_id == user.pk %} · Toi{% endif %} vient de découvrir cet esprit dans une capsule.</p><time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:'d/m/Y à H:i' }} · Heure de Paris</time></div>
+  <div class="echo-content"><span class="rarity {{ event.companion.creature.rarity }}">{{ event.companion.creature.get_rarity_display }}</span><h2>Une nouvelle lumière : {{ event.companion.creature.name }}.</h2><p><a class="text-link" href="{% url 'player_collection' event.companion.user_id %}">{{ event.companion.user.display_name }}</a>{% if event.companion.user_id == user.pk %} · Toi{% endif %} vient de découvrir cet esprit dans une capsule.</p><time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:'d/m/Y à H:i' }} · Heure de Paris</time>{% include 'game/discovery_reactions.html' %}</div>
   <a class="button secondary small" href="{% url 'player_refuge' event.companion.user_id %}">Visiter le refuge ↗</a>
 </article>
 {% empty %}<div class="empty-state"><span aria-hidden="true">✧</span><h2>L'archipel retient son souffle.</h2><p>Les prochaines découvertes légendaires seront annoncées ici.</p></div>{% endfor %}
 </div>
 <nav class="pagination" aria-label="Pages des échos">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← Précédent</a>{% endif %}<span>Page {{ page.number }} / {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivant →</a>{% endif %}</nav>
+<script src="{% static 'game/reactions.js' %}" defer></script>
 {% endblock %}

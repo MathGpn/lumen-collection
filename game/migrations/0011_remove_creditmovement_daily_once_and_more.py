@@ -4,6 +4,13 @@ from django.db import migrations, models
 from django.db.models import Sum
 
 
+def flush_deferred_constraints(schema_editor):
+    # PostgreSQL cannot create indexes while inserts still have deferred FK triggers.
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        schema_editor.execute("SET CONSTRAINTS ALL DEFERRED")
+
+
 def split_balances(apps, schema_editor):
     Wallet = apps.get_model("game", "Wallet")
     Movement = apps.get_model("game", "CreditMovement")
@@ -19,6 +26,7 @@ def split_balances(apps, schema_editor):
                 Movement(wallet=wallet, currency="capsule", kind="transition", amount=total, reference="currency-split"),
                 Movement(wallet=wallet, currency="market", kind="transition", amount=-total, reference="currency-split"),
             ])
+    flush_deferred_constraints(schema_editor)
 
 
 
@@ -34,6 +42,7 @@ def merge_balances(apps, schema_editor):
         wallet.save(using=alias, update_fields=["balance"])
     Movement.objects.using(alias).filter(kind="transition", reference="currency-split").delete()
     Movement.objects.using(alias).update(currency="capsule")
+    flush_deferred_constraints(schema_editor)
 
 
 class Migration(migrations.Migration):

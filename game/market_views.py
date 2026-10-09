@@ -9,8 +9,8 @@ from django.views.decorators.http import require_POST
 
 from . import market
 from .catalog import RARITIES
-from .market_forms import AuctionForm, BidForm, PartnerForm, TradeForm
-from .models import Auction, ShopPurchase, TradeOffer, User
+from .market_forms import AuctionForm, BidForm, PartnerForm, SaleForm, TradeForm
+from .models import Auction, FixedSale, ShopPurchase, TradeOffer, User
 from .services import GameError, claim_market_mission
 from .social import record_social
 from .views import limited, too_many
@@ -26,7 +26,7 @@ def active_partner(user, value):
     )
 
 
-def market_context(request, *, trade_form=None, auction_form=None, partner=None):
+def market_context(request, *, trade_form=None, auction_form=None, sale_form=None, partner=None):
     partner = partner or active_partner(request.user, request.GET.get("player"))
     offer = None
     try:
@@ -34,6 +34,12 @@ def market_context(request, *, trade_form=None, auction_form=None, partner=None)
     except GameError:
         pass
     partner_form = PartnerForm(request.user, initial={"player": partner.pk if partner else None})
+    if trade_form is None:
+        trade_form = TradeForm(
+            request.user,
+            partner,
+            initial={"offered": request.GET.get("offered"), "wanted": request.GET.get("wanted")},
+        )
     auction_query = Auction.objects.filter(status="active", seller__is_active=True).select_related(
         "creature", "seller", "highest_bidder"
     )
@@ -43,7 +49,12 @@ def market_context(request, *, trade_form=None, auction_form=None, partner=None)
     page = Paginator(auction_query, 20).get_page(request.GET.get("page"))
     for auction in page:
         auction.minimum = auction.current_bid + 1 if auction.current_bid else auction.starting_price
-        auction.at_limit = auction.minimum > market.MAX_BID
+        auction.bid_maximum = (
+            min(market.MAX_BID, auction.buy_now_price - 1)
+            if auction.buy_now_price
+            else market.MAX_BID
+        )
+        auction.at_limit = auction.minimum > auction.bid_maximum
     trades = Paginator(
         TradeOffer.objects.filter(
             Q(creator=request.user) | Q(recipient=request.user)
@@ -51,15 +62,24 @@ def market_context(request, *, trade_form=None, auction_form=None, partner=None)
         20,
     ).get_page(request.GET.get("trade_page"))
     return {
+        "sale_form": sale_form or SaleForm(request.user),
+        "sale_page": Paginator(
+            FixedSale.objects.filter(status="active", seller__is_active=True).select_related(
+                "seller", "creature"
+            ),
+            20,
+        ).get_page(request.GET.get("sale_page")),
         "offer": offer,
         "purchased": bool(
             offer and ShopPurchase.objects.filter(user=request.user, offer=offer).exists()
         ),
         "can_buy": bool(offer and request.user.wallet.market_balance >= offer.price),
         "duplicates": market.duplicate_cards(request.user),
+        "compatible_players": market.compatible_players(request.user),
         "partner": partner,
         "partner_form": partner_form,
-        "trade_form": trade_form or TradeForm(request.user, partner),
+        "trade_form": trade_form,
+        "trade_suggestions": trade_form.suggestions,
         "auction_form": auction_form or AuctionForm(request.user),
         "trades": trades,
         "auction_page": page,
@@ -80,6 +100,48 @@ def market_context(request, *, trade_form=None, auction_form=None, partner=None)
 def marketplace(request):
     market.settle_market()
     return render(request, "game/marketplace.html", market_context(request))
+
+
+@login_required
+@require_POST
+def sale_create(request):
+    if limited(request, "sale", 15, 60, request.user.pk):
+        return too_many()
+    form = SaleForm(request.user, request.POST)
+    if form.is_valid():
+        try:
+            market.create_sale(
+                request.user,
+                form.cleaned_data["creature"].pk,
+                form.cleaned_data["price"],
+                form.cleaned_data["request_id"],
+            )
+        except GameError as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(request, "Ton doublon est en vente au prix choisi.")
+            return redirect("marketplace")
+    return render(request, "game/marketplace.html", market_context(request, sale_form=form))
+
+
+@login_required
+@require_POST
+def sale_action(request, sale_id, action):
+    if limited(request, "sale", 15, 60, request.user.pk):
+        return too_many()
+    try:
+        if action == "buy":
+            changed = market.buy_sale(request.user, sale_id)
+        elif action == "cancel":
+            changed = market.cancel_sale(request.user, sale_id)
+        else:
+            raise GameError("Action inconnue.")
+        messages.success(
+            request, "Vente mise à jour." if changed else "Cette vente est déjà terminée."
+        )
+    except GameError as exc:
+        messages.error(request, str(exc))
+    return redirect("marketplace")
 
 
 @login_required
@@ -155,6 +217,7 @@ def auction_create(request):
                 form.cleaned_data["creature"].pk,
                 form.cleaned_data["price"],
                 form.cleaned_data["request_id"],
+                buy_now_price=form.cleaned_data["buy_now_price"],
             )
             messages.success(request, "Ton enchère est ouverte pour 24 heures.")
             return redirect("marketplace")
@@ -200,11 +263,27 @@ def auction_cancel(request, auction_id):
 
 @login_required
 @require_POST
+def auction_buy_now(request, auction_id):
+    if limited(request, "buy-now", 15, 60, request.user.pk):
+        return too_many()
+    try:
+        changed = market.buy_now(request.user, auction_id)
+        messages.success(
+            request,
+            "Le Lumen rejoint ta collection !" if changed else "Cette annonce est déjà terminée.",
+        )
+    except GameError as exc:
+        messages.error(request, str(exc))
+    return redirect("marketplace")
+
+
+@login_required
+@require_POST
 def social_action(request, player_id, kind):
     if limited(request, "social", 40, 60, request.user.pk):
         return too_many()
     try:
-        created = record_social(request.user, player_id, kind)
+        created = record_social(request.user, player_id, kind, request.POST.get("message", ""))
     except GameError as exc:
         if request.headers.get("Accept") == "application/json":
             return JsonResponse({"error": str(exc)}, status=409)

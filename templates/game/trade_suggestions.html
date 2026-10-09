@@ -1,0 +1,23 @@
+{% load static %}
+{% if partner %}
+<div class="trade-suggestions" aria-labelledby="trade-suggestions-title">
+  <h3 id="trade-suggestions-title">Des échanges qui complètent vos collections</h3>
+  {% if trade_suggestions %}
+  <p class="tiny">Il te manque son Lumen et il lui manque le tien. Les raretés les plus proches passent en premier. Un échange pertinent est présélectionné ci-dessous.</p>
+  <div class="trade-suggestion-grid">
+    {% for suggestion in trade_suggestions %}
+    <article class="trade-suggestion">
+      <div class="trade-pair">
+        <div><small>Tu donnes</small><img src="{% static suggestion.offered.image_path %}" alt="" width="70" height="70" loading="lazy"><strong>{{ suggestion.offered.name }}</strong><span class="rarity {{ suggestion.offered.rarity }}">{{ suggestion.offered.get_rarity_display }}</span><small>Lui manque</small></div>
+        <span aria-hidden="true">⇄</span>
+        <div><small>Tu reçois</small><img src="{% static suggestion.wanted.image_path %}" alt="" width="70" height="70" loading="lazy"><strong>{{ suggestion.wanted.name }}</strong><span class="rarity {{ suggestion.wanted.rarity }}">{{ suggestion.wanted.get_rarity_display }}</span><small>Te manque</small></div>
+      </div>
+      <a class="button secondary small full" href="{% url 'marketplace' %}?player={{ partner.pk }}&amp;offered={{ suggestion.offered.pk }}&amp;wanted={{ suggestion.wanted.pk }}#trade-form" aria-label="Choisir {{ suggestion.offered.name }} contre {{ suggestion.wanted.name }}">Choisir cet échange</a>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="market-empty">Aucun échange de doublons disponibles ne complète vos deux collections pour le moment. Tu peux toujours choisir un échange manuellement ci-dessous.</p>
+  {% endif %}
+</div>
+{% endif %}

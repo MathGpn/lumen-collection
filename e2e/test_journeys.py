@@ -56,6 +56,7 @@ def test_signup_and_email_confirmation(page, live_server, transactional_db):
     page.get_by_label("Adresse email", exact=True).fill("new-browser@example.invalid")
     page.locator("#id_password1").fill(PASSWORD)
     page.locator("#id_password2").fill(PASSWORD)
+    page.get_by_label("Pseudo", exact=True).fill("NouveauJoueur")
     page.locator("#id_adult").check()
     page.get_by_role("button", name="Commencer l'aventure").click()
     expect(page.get_by_role("button", name=re.compile("^Ouvrir une capsule"))).to_be_disabled()

@@ -32,14 +32,14 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 @admin.register(User)
 class AccountAdmin(UserAdmin):
     ordering = ("-date_joined",)
-    list_display = ("email", "email_verified", "date_joined", "last_login", "is_active")
-    search_fields = ("email",)
+    list_display = ("email", "nickname", "email_verified", "date_joined", "last_login", "is_active")
+    search_fields = ("email", "nickname")
     fieldsets = (
-        (None, {"fields": ("email", "email_verified", "is_active")}),
+        (None, {"fields": ("email", "nickname", "email_verified", "is_active")}),
         ("Permissions", {"fields": ("is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Dates", {"fields": ("last_login", "date_joined")}),
     )
-    readonly_fields = ("email", "email_verified", "last_login", "date_joined")
+    readonly_fields = ("email", "nickname", "email_verified", "last_login", "date_joined")
 
     def has_add_permission(self, request):
         return False

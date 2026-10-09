@@ -42,6 +42,7 @@ class AccountTests(TestCase):
                 "email": "NEW@EXAMPLE.COM",
                 "password1": PASSWORD,
                 "password2": PASSWORD,
+                "nickname": "NouvelExplorateur",
                 "adult": "on",
             },
         )
@@ -92,6 +93,7 @@ class AccountTests(TestCase):
                     "email": "recoverable@example.com",
                     "password1": PASSWORD,
                     "password2": PASSWORD,
+                    "nickname": "NouvelExplorateur",
                     "adult": "on",
                 },
             )

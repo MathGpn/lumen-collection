@@ -12,12 +12,15 @@ from game.gameplay import claim_objective, save_refuge
 from game.models import (
     Creature,
     CreditMovement,
+    Discovery,
+    DiscoveryReaction,
     Draw,
     ObjectiveClaim,
     OwnedCreature,
     Refuge,
     Wallet,
 )
+from game.reactions import record_reaction
 from game.services import (
     DAILY_CHALLENGES,
     GameError,
@@ -193,3 +196,47 @@ class PostgresConcurrencyTests(TransactionTestCase):
         self.assertEqual(sum(bool(result) for result in results), 1)
         self.assertEqual(Wallet.objects.get(user=self.user).market_balance, 5)
         self.assertEqual(Wallet.objects.get(user=self.user).balance, 7)
+
+    def test_concurrent_buy_now_transfers_once(self):
+        buyer = make_user("parallel-buy-now@example.invalid")
+        grant_market_daily(buyer)
+        creature = Creature.objects.get(slug="mousse")
+        OwnedCreature.objects.create(user=self.user, creature=creature, count=2)
+        auction = market.create_auction(self.user, creature.pk, 3, buy_now_price=8)
+        results = self.concurrently(lambda: market.buy_now(buyer, auction.pk), workers=4)
+        self.assertEqual(sum(bool(result) for result in results), 1)
+        self.assertEqual(Wallet.objects.get(user=buyer).market_balance, 2)
+        self.assertEqual(Wallet.objects.get(user=self.user).market_balance, 8)
+        self.assertEqual(OwnedCreature.objects.get(user=buyer, creature=creature).count, 1)
+
+    def test_concurrent_fixed_sale_purchases_transfer_once(self):
+        buyer = make_user("parallel-fixed-sale@example.invalid")
+        grant_market_daily(buyer)
+        creature = Creature.objects.get(slug="mousse")
+        OwnedCreature.objects.create(user=self.user, creature=creature, count=2)
+        sale = market.create_sale(self.user, creature.pk, 8, uuid.uuid4())
+        results = self.concurrently(lambda: market.buy_sale(buyer, sale.pk), workers=4)
+        self.assertEqual(sum(bool(result) for result in results), 1)
+        self.assertEqual(Wallet.objects.get(user=buyer).market_balance, 2)
+        self.assertEqual(Wallet.objects.get(user=self.user).market_balance, 8)
+        self.assertEqual(OwnedCreature.objects.get(user=buyer, creature=creature).count, 1)
+
+    def test_concurrent_fixed_sales_reserve_only_one_duplicate(self):
+        creature = Creature.objects.get(slug="mousse")
+        OwnedCreature.objects.create(user=self.user, creature=creature, count=2)
+        results = self.concurrently(
+            lambda: market.create_sale(self.user, creature.pk, 8, uuid.uuid4()), workers=4
+        )
+        self.assertEqual(sum(result is not None for result in results), 1)
+
+    def test_concurrent_reaction_retries_record_only_one_choice(self):
+        author = make_user("parallel-reaction-author@example.invalid")
+        creature = Creature.objects.get(slug="helios")
+        owned = OwnedCreature.objects.create(user=author, creature=creature)
+        event = Discovery.objects.create(companion=owned, source="draw")
+        results = self.concurrently(
+            lambda: record_reaction(self.user, event.pk, "bravo"), workers=4
+        )
+        self.assertEqual(len({result.pk for result in results}), 1)
+        self.assertEqual(DiscoveryReaction.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(DiscoveryReaction.objects.get(user=self.user).kind, "bravo")

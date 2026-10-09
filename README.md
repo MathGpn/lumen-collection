@@ -142,3 +142,16 @@ Les enchères expirées sont finalisées à chaque consultation du marché. Pour
 Les deux monnaies sont séparées : `Wallet.balance` et les mouvements `currency=capsule` sont les éclats, `Wallet.market_balance` et `currency=market` sont les crédits du marché. Les éclats ne financent jamais une enchère ou la boutique. Connexion ou retour avec session existante : 10 crédits par jour civil à Paris pour un compte actif vérifié, verrou compte/portefeuille et attribution unique. Mission distincte du défi capsule (rotation décalée d'un jour), tâche manuelle puis réclamation POST de 5 crédits ; aucune récompense pour simplement visiter le marché. Les échanges restent gratuits. L'historique public paginé du marché présente ventes, annonces sans offre et annulations, sous les identifiants d'explorateur.
 
 Migration 0011 : le solde disponible existant reste en éclats ; le nouveau solde du marché commence à zéro. Les anciennes écritures commerciales passent dans le journal du marché avec deux écritures explicites de séparation qui ouvrent ce journal à zéro et préservent le journal des éclats (y compris un éventuel écart préexistant). Les crédits déjà réservés dans une ancienne enchère sont remboursés ou versés en crédits du marché lors de sa résolution. `audit_credits` vérifie séparément les deux monnaies.
+
+### Joueurs compatibles et réactions aux Échos
+
+Le marché suggère jusqu’à six joueurs dont les doublons disponibles peuvent compléter
+mutuellement les collections. Le nombre d’espèces utiles dans chaque sens est affiché ;
+« Voir nos échanges » ouvre les suggestions entre les deux joueurs. Les réservations
+d’échanges, d’enchères et de ventes libres sont prises en compte.
+
+Sur les Échos, les joueurs vérifiés peuvent choisir « Bravo », « Quelle chance ! » ou
+« Je le cherche » pour une découverte d’un autre joueur. Une réaction par Écho, modifiable
+et retirable, avec compteurs visibles et formulaire de secours sans JavaScript.
+Ces réactions n’ouvrent pas d’échange et disparaissent avec le compte ou la découverte.
+La migration additive `0013_discovery_reactions` ajoute leur stockage.

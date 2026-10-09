@@ -34,6 +34,7 @@ class UserManager(BaseUserManager):
 
 class User(AbstractUser):
     username = None
+    nickname = models.CharField("pseudo", max_length=24, default="", db_default="", blank=True)
     email = models.EmailField("adresse email", unique=True)
     email_verified = models.BooleanField(default=False)
     verification_nonce = models.PositiveIntegerField(default=0)
@@ -43,7 +44,16 @@ class User(AbstractUser):
     objects = UserManager()
 
     class Meta:
-        constraints = [models.UniqueConstraint(Lower("email"), name="unique_email_lower")]
+        constraints = [
+            models.UniqueConstraint(Lower("email"), name="unique_email_lower"),
+            models.UniqueConstraint(
+                Lower("nickname"), condition=~models.Q(nickname=""), name="unique_nickname_lower"
+            ),
+        ]
+
+    @property
+    def display_name(self):
+        return self.nickname or "Pseudo à choisir"
 
 
 class Wallet(models.Model):
@@ -163,6 +173,23 @@ class Discovery(models.Model):
 
     class Meta:
         ordering = ["-id"]
+
+
+class DiscoveryReaction(models.Model):
+    KINDS = [("bravo", "Bravo"), ("lucky", "Quelle chance !"), ("wanted", "Je le cherche")]
+    discovery = models.ForeignKey(Discovery, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="discovery_reactions")
+    kind = models.CharField(max_length=12, choices=KINDS)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["discovery", "user"], name="discovery_reaction_once"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["bravo", "lucky", "wanted"]),
+                name="discovery_reaction_kind_valid",
+            ),
+        ]
 
 
 class RefugeSlot(models.Model):
@@ -330,6 +357,7 @@ class CreditMovement(models.Model):
 
 
 class SocialAction(models.Model):
+    message = models.CharField(max_length=160, default="", db_default="", blank=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="social_actions")
     target = models.ForeignKey(
         User, on_delete=models.CASCADE, null=True, related_name="received_actions"
@@ -415,6 +443,7 @@ class TradeOffer(models.Model):
 
 
 class Auction(models.Model):
+    buy_now_price = models.PositiveIntegerField(null=True, blank=True)
     request_id = models.UUIDField(default=uuid.uuid4)
     seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name="auctions")
     creature = models.ForeignKey(Creature, on_delete=models.PROTECT)
@@ -445,6 +474,11 @@ class Auction(models.Model):
                 condition=models.Q(starting_price__gte=1), name="auction_price_positive"
             ),
             models.CheckConstraint(
+                condition=models.Q(buy_now_price__isnull=True)
+                | models.Q(buy_now_price__gte=models.F("starting_price"), buy_now_price__lte=10000),
+                name="auction_buy_now_valid",
+            ),
+            models.CheckConstraint(
                 condition=(
                     models.Q(highest_bidder__isnull=True)
                     & (models.Q(current_bid=0) | ~models.Q(status="active"))
@@ -457,6 +491,52 @@ class Auction(models.Model):
                 ),
                 name="auction_bid_valid",
             ),
+        ]
+
+
+class FixedSale(models.Model):
+    request_id = models.UUIDField(default=uuid.uuid4)
+    seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name="fixed_sales")
+    buyer = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name="fixed_purchases"
+    )
+    creature = models.ForeignKey(Creature, on_delete=models.PROTECT)
+    price = models.PositiveIntegerField()
+    status = models.CharField(
+        max_length=12,
+        default="active",
+        choices=[("active", "En vente"), ("sold", "Vendu"), ("cancelled", "Annulé")],
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["seller", "request_id"], name="fixed_sale_request_once"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(price__gte=1, price__lte=10000), name="fixed_sale_price_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(buyer__isnull=True) | ~models.Q(seller=models.F("buyer")),
+                name="fixed_sale_distinct",
+            ),
+        ]
+
+
+class Notification(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
+    message = models.CharField(max_length=240)
+    destination = models.CharField(max_length=120)
+    event_key = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "event_key"], name="notification_event_once")
         ]
 
 

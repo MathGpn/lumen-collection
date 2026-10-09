@@ -1,5 +1,79 @@
 # Vérification de la bêta — 30 septembre 2026
 
+## Joueurs compatibles et réactions aux Échos — 9 octobre 2026
+
+- Jusqu’à six partenaires d’échange sont proposés dans le marché, classés par
+  nombre d’échanges pouvant enrichir les deux collections, puis par total d’espèces
+  utiles. Les comptes inactifs ou non vérifiés, les dernières copies et les
+  réservations d’échanges, d’enchères et de ventes sont exclus. Calcul en cinq
+  requêtes, indépendant du nombre de partenaires ; liens vers les suggestions existantes.
+- Trois réactions aux découvertes : « Bravo », « Quelle chance ! », « Je le cherche ».
+  Une réaction par joueur et par Écho, changeable et retirable. Compteurs publics
+  aux joueurs, sélection personnelle, sans ouverture d’échange. Rejeux idempotents,
+  contrainte d’unicité et types contrôlés en base, écritures authentifiées et vérifiées,
+  CSRF et limite de fréquence. Les réactions disparaissent avec le compte ou l’Écho.
+- **206 tests Django exécutés : 190 réussis, 16 ignorés sur SQLite** (concurrence
+  PostgreSQL, dont le nouveau test de rejeu des réactions). **8 parcours Chromium
+  réussis**, dont les deux nouvelles fonctionnalités à 390 et 1 280 px, le formulaire
+  sans script, les suggestions d’échange existantes et les notifications des Échos.
+  Captures examinées aux deux largeurs ; aucun débordement. Ruff, formatage, syntaxe
+  JavaScript et absence de migration manquante contrôlés.
+- Migration additive `0013` créée ; migrations `0012` et `0013` appliquées sur
+  SQLite locale après sauvegarde dans
+  `backups/before-community-connections-20261009T172928246136Z.sqlite3`.
+  Aucun commit, push ou déploiement de production effectué.
+- Quatre caches Windows créés sous le dossier littéral `%SystemDrive%` pendant
+  les vérifications PowerShell ont été déplacés dans
+  `.tools/windows-cache-artifacts-20261009/`, déjà ignoré par Git.
+
+
+## Suggestions d’échanges — 9 octobre 2026
+
+- Après sélection d’un joueur, jusqu’à six échanges complétant les deux collections :
+  chacun donne un doublon disponible d’une espèce absente chez l’autre. Les raretés
+  proches passent en premier, puis l’ordre du catalogue départage les propositions.
+- Les menus placent les espèces manquantes en tête avec « Lui manque » / « Te manque ».
+  Le choix manuel reste possible ; choisir une suggestion préremplit le formulaire
+  sans envoyer de proposition. Les exemplaires réservés sont exclus des deux côtés.
+- **50 tests Django réussis**, dont huit nouveaux tests de suggestions ; **4 parcours
+  Chromium réussis** à 390 et 1 280 px, incluant les échanges et enchères existants.
+  Captures des suggestions examinées aux deux largeurs, sans débordement. Ruff et
+  formatage ciblés passent ; aucune migration supplémentaire requise.
+
+
+## Pseudos, marché et notifications — 7 octobre 2026
+
+- Pseudo obligatoire à l'inscription et demandé aux comptes existants avant de jouer.
+  Pseudos uniques sans distinction de casse, de 3 à 24 caractères, modifiables depuis
+  le compte. Classements, refuges, échanges, enchères et Échos affichent ces pseudos.
+- Prix d'achat immédiat facultatif sur les enchères ; vente libre entre joueurs à
+  prix fixe choisi par le vendeur. Achats atomiques, remboursement des offres en cours,
+  protection du dernier exemplaire et réservations communes aux trois types d'annonces.
+- Encouragement avec message facultatif de 160 caractères, échappé à l'affichage.
+  Recherche par nom dans les collections, combinable avec le filtre de rareté.
+- Notifications privées persistantes pour propositions et résultats d'échanges,
+  nouvelles offres, surenchères, résultats d'enchères et ventes libres. Compteur
+  actualisé toutes les 20 secondes ; lecture par POST limitée aux notifications
+  affichées, sans marquer les événements arrivés entre-temps.
+- Migration additive `0012`. Correction de `0011` : traitement des contraintes
+  PostgreSQL différées avant création d'index après migration des ventes historiques.
+  La correction ne rejoue pas la séparation des monnaies sur une base déjà migrée.
+- **179 tests Django réussis sur PostgreSQL, aucun ignoré**, dont les achats
+  simultanés et le rejeu, les réservations, les remboursements, les rollbacks,
+  l'isolation des notifications et les migrations historiques.
+- **27 tests Playwright réussis sur Chromium**, parcours mobile à 390 px et
+  ordinateur à 1 280 px ; **16 tests JavaScript réussis**. Ruff, formatage et
+  absence de migration manquante contrôlés. Captures des ventes et notifications
+  examinées. Tests isolés, sans email externe ni télémétrie réelle.
+- Image Docker locale reconstruite, migration `0012` appliquée et serveur sain.
+  Les 17 tests des nouvelles fonctionnalités passent également dans cette image.
+  Aucun déploiement de production, commit ou push effectué.
+- L'audit de la base locale relève un écart historique sur le portefeuille 2 :
+  solde capsules de 0 éclat contre un journal de -5 ; les crédits du marché sont
+  cohérents (10 au solde et au journal). La migration `0011` était déjà appliquée
+  le 6 octobre. `0012` ne modifie aucun solde ni mouvement. Cet écart de données
+  locales est conservé, sans correction arbitraire des fonds.
+
 ## Diagnostic de l'envoi PostHog — 3 octobre 2026
 
 - La commande `posthog_test` utilise désormais un client synchrone et attend la

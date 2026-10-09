@@ -7,7 +7,7 @@
 {% for player in page %}
 <article class="leaderboard-row {% if player.pk == user.pk %}is-me{% endif %}">
   <strong class="leaderboard-rank">#{{ player.rank }}</strong>
-  <div><h2>Explorateur #{{ player.pk }}{% if player.pk == user.pk %} · Toi{% endif %}</h2><p>{{ player.discovered }} / {{ total_creatures }} créatures différentes</p></div>
+  <div><h2>{{ player.display_name }}{% if player.pk == user.pk %} · Toi{% endif %}</h2><p>{{ player.discovered }} / {{ total_creatures }} créatures différentes</p></div>
   <div class="leaderboard-actions"><a class="button secondary small" href="{% url 'player_collection' player.pk %}">Collection ↗</a><a class="button secondary small" href="{% url 'player_refuge' player.pk %}">Refuge ↗</a></div>
 </article>
 {% empty %}<p class="empty-state">Les premières collections arrivent bientôt.</p>{% endfor %}
