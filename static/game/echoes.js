@@ -20,7 +20,7 @@
       cursor = Math.max(cursor, data.cursor);
       const event = data.events.at(-1);
       if (event) {
-        message.textContent = `Explorateur #${event.player} vient de découvrir ${event.name} · ${event.rarity}${data.events.length > 1 ? ` · ${data.events.length} nouvelles découvertes` : ""}`;
+        message.textContent = `${event.player_name} vient de découvrir ${event.name} · ${event.rarity}${data.events.length > 1 ? ` · ${data.events.length} nouvelles découvertes` : ""}`;
         banner.hidden = false;
       }
     } catch { /* A lost notification connection must not interrupt a capsule. */ }

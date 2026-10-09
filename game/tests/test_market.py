@@ -149,12 +149,13 @@ class MarketTests(TestCase):
         with self.assertRaises(GameError):
             market.create_trade(self.seller, self.buyer.pk, self.common.pk, self.rare.pk)
 
-    def test_available_duplicate_list_counts_all_reservations_in_three_queries(self):
-        self.owned.count = 4
+    def test_available_duplicate_list_counts_all_reservations_in_four_queries(self):
+        self.owned.count = 5
         self.owned.save()
         market.create_trade(self.seller, self.buyer.pk, self.common.pk, self.rare.pk)
         self.auction()
-        with self.assertNumQueries(3):
+        market.create_sale(self.seller, self.common.pk, 3, uuid.uuid4())
+        with self.assertNumQueries(4):
             cards = market.duplicate_cards(self.seller)
         self.assertEqual(
             [(card.creature_id, card.available) for card in cards], [(self.common.pk, 1)]

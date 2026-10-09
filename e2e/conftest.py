@@ -11,7 +11,9 @@ def game_catalog(transactional_db):
 
 @pytest.fixture
 def player(transactional_db):
-    return User.objects.create_user("browser@example.invalid", PASSWORD, email_verified=True)
+    return User.objects.create_user(
+        "browser@example.invalid", PASSWORD, email_verified=True, nickname="BrowserPlayer"
+    )
 
 
 @pytest.fixture(autouse=True)

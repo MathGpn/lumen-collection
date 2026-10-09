@@ -38,11 +38,11 @@ def test_dynamic_refuge_and_global_visits(page, live_server, login_player, width
     expect(page.locator(".creature-card")).to_have_count(5)
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.goto(f"{live_server.url}/classement/")
-    expect(page.locator(".leaderboard-row").first).to_contain_text(f"Explorateur #{player.pk}")
+    expect(page.locator(".leaderboard-row").first).to_contain_text(f"{player.display_name}")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     destination = Path(".tools") / f"leaderboard-{width}.png"
     page.screenshot(path=str(destination), full_page=True)
-    row = page.locator(".leaderboard-row").filter(has_text=f"Explorateur #{other.pk}")
+    row = page.locator(".leaderboard-row").filter(has_text=f"{other.display_name}")
     row.get_by_role("link", name="Collection").click()
     expect(page.get_by_role("heading", name="Éternité", exact=True)).to_be_visible()
     expect(page.locator(".appearance-form")).to_have_count(0)

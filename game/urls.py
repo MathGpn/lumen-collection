@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import market_views, views
+from . import market_views, notifications, reaction_views, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -21,9 +21,24 @@ urlpatterns = [
     path("echos/", views.echoes, name="echoes"),
     path("echos/actualites/", views.discovery_updates, name="discovery_updates"),
     path(
+        "echos/<int:discovery_id>/reaction/", reaction_views.discovery_react, name="discovery_react"
+    ),
+    path(
         "marche/mission/recevoir/", market_views.market_mission_reward, name="market_mission_reward"
     ),
     path("marche/", market_views.marketplace, name="marketplace"),
+    path("marche/ventes/creer/", market_views.sale_create, name="sale_create"),
+    path(
+        "marche/ventes/<int:sale_id>/<slug:action>/", market_views.sale_action, name="sale_action"
+    ),
+    path("notifications/", notifications.inbox, name="notifications"),
+    path("notifications/actualites/", notifications.updates, name="notification_updates"),
+    path("notifications/lire/", notifications.mark_read, name="notifications_read"),
+    path(
+        "marche/encheres/<int:auction_id>/acheter/",
+        market_views.auction_buy_now,
+        name="auction_buy_now",
+    ),
     path("marche/boutique/<int:offer_id>/acheter/", market_views.shop_buy, name="shop_buy"),
     path("marche/echanges/proposer/", market_views.trade_create, name="trade_create"),
     path(
@@ -42,6 +57,7 @@ urlpatterns = [
     path("regles/", views.rules, name="rules"),
     path("confidentialite/", views.privacy, name="privacy"),
     path("compte/", views.account, name="account"),
+    path("compte/pseudo/", views.nickname, name="nickname"),
     path("compte/statistiques/", views.analytics_preferences, name="analytics_preferences"),
     path("compte/inscription/", views.signup, name="signup"),
     path("compte/connexion/", views.EmailLoginView.as_view(), name="login"),

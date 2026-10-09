@@ -1,0 +1,19 @@
+<div class="echo-reactions" data-reactions aria-label="Réactions à la découverte de {{ event.companion.creature.name }}">
+  <div class="echo-reaction-buttons">
+    {% for reaction in event.reaction_options %}
+    {% if event.companion.user_id != user.pk %}
+    <form method="post" action="{% url 'discovery_react' event.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="{{ reaction.kind }}">
+      <input type="hidden" name="action" value="{% if reaction.selected %}remove{% else %}set{% endif %}">
+      <input type="hidden" name="page" value="{{ page.number }}">
+      <button class="echo-reaction" type="submit" data-kind="{{ reaction.kind }}" aria-pressed="{{ reaction.selected|yesno:'true,false' }}" aria-label="{{ reaction.label }} : {{ reaction.count }} réaction{{ reaction.count|pluralize }}" {% if not email_verified %}disabled{% endif %}><span>{{ reaction.label }}</span> <strong class="reaction-count">{{ reaction.count }}</strong></button>
+    </form>
+    {% else %}
+    <span class="echo-reaction reaction-summary">{{ reaction.label }} <strong>{{ reaction.count }}</strong></span>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% if not email_verified %}<p class="tiny">Vérifie ton email pour réagir aux Échos.</p>{% endif %}
+  <p class="reaction-status tiny" role="status" aria-live="polite"></p>
+</div>

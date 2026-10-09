@@ -1,12 +1,38 @@
 from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.core.validators import RegexValidator
 
 from .models import OwnedCreature, User
 from .progression import REFUGE_CAPACITY, REFUGE_DECORATIONS, REFUGE_THEMES
 
 
-class SignupForm(UserCreationForm):
+class NicknameForm(forms.ModelForm):
+    nickname = forms.CharField(
+        label="Pseudo",
+        min_length=3,
+        max_length=24,
+        validators=[
+            RegexValidator(
+                r"^[a-zA-Z0-9_\-]+$", "Utilise des lettres, chiffres, tirets ou underscores."
+            )
+        ],
+        help_text="3 à 24 caractères. Ce pseudo sera visible par les autres joueurs.",
+        widget=forms.TextInput(attrs={"autocomplete": "nickname"}),
+    )
+
+    class Meta:
+        model = User
+        fields = ("nickname",)
+
+    def clean_nickname(self):
+        nickname = self.cleaned_data["nickname"].strip()
+        if User.objects.filter(nickname__iexact=nickname).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("Ce pseudo est déjà utilisé.")
+        return nickname
+
+
+class SignupForm(UserCreationForm, NicknameForm):
     email = forms.EmailField(
         label="Adresse email", widget=forms.EmailInput(attrs={"autocomplete": "email"})
     )
@@ -27,7 +53,7 @@ class SignupForm(UserCreationForm):
 
     class Meta:
         model = User
-        fields = ("email", "password1", "password2")
+        fields = ("email", "nickname", "password1", "password2")
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -43,6 +69,7 @@ class SignupForm(UserCreationForm):
         return User.objects.create_user(
             self.cleaned_data["email"],
             self.cleaned_data["password1"],
+            nickname=self.cleaned_data["nickname"],
             analytics_consent=self.cleaned_data.get("analytics_consent", False),
         )
 

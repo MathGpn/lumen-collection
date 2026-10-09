@@ -1,6 +1,7 @@
 import re
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 from unittest.mock import patch
 
 from django.core import mail, signing
@@ -42,6 +43,7 @@ class AccountTests(TestCase):
                 "email": "NEW@EXAMPLE.COM",
                 "password1": PASSWORD,
                 "password2": PASSWORD,
+                "nickname": "NouvelExplorateur",
                 "adult": "on",
             },
         )
@@ -92,6 +94,7 @@ class AccountTests(TestCase):
                     "email": "recoverable@example.com",
                     "password1": PASSWORD,
                     "password2": PASSWORD,
+                    "nickname": "NouvelExplorateur",
                     "adult": "on",
                 },
             )
@@ -309,15 +312,31 @@ class AccountTests(TestCase):
             self.assertTrue(consume_rate("test", "identity", 1, 60))
         self.assertEqual(RateBucket.objects.count(), 1)
 
+    def test_rate_limit_resets_at_fixed_window_boundary(self):
+        boundary = datetime(2026, 10, 9, 17, 40, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=boundary - timedelta(seconds=1)):
+            self.assertTrue(consume_rate("test", "identity", 1, 600))
+            self.assertFalse(consume_rate("test", "identity", 1, 600))
+        with patch("django.utils.timezone.now", return_value=boundary):
+            self.assertTrue(consume_rate("test", "identity", 1, 600))
+            self.assertFalse(consume_rate("test", "identity", 1, 600))
+
     def test_login_rate_limited_and_forwarded_header_cannot_bypass(self):
-        for _ in range(10):
-            self.client.post(reverse("login"), {"username": self.user.email, "password": "bad"})
-        response = self.client.post(
-            reverse("login"),
-            {"username": self.user.email, "password": PASSWORD},
-            HTTP_X_FORWARDED_FOR="1.2.3.4",
-        )
-        self.assertEqual(response.status_code, 429)
+        # Keep all attempts in one window, even if the CI run crosses a ten-minute boundary.
+        now = datetime(2026, 10, 9, 17, 35, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=now):
+            for _ in range(10):
+                response = self.client.post(
+                    reverse("login"), {"username": self.user.email, "password": "bad"}
+                )
+                self.assertEqual(response.status_code, 200)
+            response = self.client.post(
+                reverse("login"),
+                {"username": self.user.email, "password": PASSWORD},
+                HTTP_X_FORWARDED_FOR="1.2.3.4",
+            )
+            self.assertEqual(response.status_code, 429)
+            self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_metrics_staff_only(self):
         self.client.force_login(self.user)

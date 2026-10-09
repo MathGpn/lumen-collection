@@ -192,6 +192,7 @@ class AnalyticsTests(TestCase):
                 "email": "optional@example.invalid",
                 "password1": PASSWORD,
                 "password2": PASSWORD,
+                "nickname": "NouvelExplorateur",
                 "adult": True,
             }
         )
@@ -205,6 +206,7 @@ class AnalyticsTests(TestCase):
                     "email": "disabled@example.invalid",
                     "password1": PASSWORD,
                     "password2": PASSWORD,
+                    "nickname": "NouvelExplorateur",
                     "adult": True,
                     "analytics_consent": True,
                 }
