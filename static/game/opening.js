@@ -45,12 +45,12 @@
           progress.textContent = "Lumen " + (i + 1) + " / " + results.length;
           result.hidden = true; result.classList.remove("is-revealed"); capsule.hidden = false;
           stage.classList.remove("opening", "revealed"); stage.removeAttribute("data-rarity");
-          stage.classList.add("drawing"); status.hidden = false; status.textContent = "Une lumière s’éveille…";
+          stage.classList.add("drawing"); status.hidden = false; status.textContent = "Une lumière s'éveille…";
           if (i > 0) sound("opening");
           await wait(i === 0 ? 2100 - (Date.now() - started) : 2100);
           if (skipped) break;
           stage.dataset.rarity = data.rarity;
-          stage.classList.add("opening"); status.textContent = "L’esprit approche…";
+          stage.classList.add("opening"); status.textContent = "L'esprit approche…";
           await wait(900);
           if (skipped) break;
           show(data); sound("reveal-" + data.rarity);
