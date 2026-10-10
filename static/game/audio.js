@@ -79,6 +79,7 @@
       pending = null;
       sound.stop();
       sound.play(name);
+      if (typeof window.CustomEvent === "function") document.dispatchEvent(new window.CustomEvent("lumen:audio"));
     } catch { fail(); }
   };
 

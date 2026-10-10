@@ -33,13 +33,15 @@ def test_daily_shop_and_market_layout(page, live_server, login_player, width):
     page.goto(f"{live_server.url}/marche/")
     expect(page.get_by_role("heading", name="Le marché des Lumens.", exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    page.locator(".shop-panel").screenshot(path=str(Path(".tools") / f"shop-{width}.png"))
-    page.get_by_role("button", name="Adopter Mousse").click()
-    expect(page.get_by_role("button", name="Déjà adopté aujourd'hui")).to_be_disabled()
+    page.locator("#boutique").screenshot(path=str(Path(".tools") / f"shop-{width}.png"))
+    page.locator("#boutique .auction-card").filter(
+        has=page.get_by_role("heading", name="Mousse", exact=True)
+    ).get_by_role("button", name="Adopter ce Lumen").click()
+    expect(page.get_by_role("button", name="Déjà acheté aujourd'hui")).to_be_disabled()
     expect(page.locator("[data-market-balance]").first).to_have_text("7")
     assert OwnedCreature.objects.get(user=player, creature=common).count == 1
     page.reload()
-    expect(page.get_by_role("button", name="Déjà adopté aujourd'hui")).to_be_disabled()
+    expect(page.get_by_role("button", name="Déjà acheté aujourd'hui")).to_be_disabled()
     assert Wallet.objects.get(user=player).market_balance == 7
 
 
@@ -52,7 +54,7 @@ def test_trade_and_auction_transfers_between_players(page, live_server, login_pl
     OwnedCreature.objects.create(user=seller, creature=common, count=3)
     OwnedCreature.objects.create(user=buyer, creature=rare, count=2)
     page.set_viewport_size({"width": width, "height": 850})
-    page.goto(f"{live_server.url}/marche/?player={buyer.pk}")
+    page.goto(f"{live_server.url}/echanges/?player={buyer.pk}")
     page.locator("#trade-form").get_by_label("Mon doublon", exact=True).select_option(
         str(common.pk)
     )
@@ -60,13 +62,13 @@ def test_trade_and_auction_transfers_between_players(page, live_server, login_pl
     page.get_by_role("button", name="Proposer cet échange").click()
     expect(page.locator(".trade-card")).to_contain_text("En attente")
     switch_player(page, buyer, live_server.url)
-    page.goto(f"{live_server.url}/marche/")
+    page.goto(f"{live_server.url}/echanges/")
     page.get_by_role("button", name="Accepter", exact=True).click()
     expect(page.locator(".trade-card")).to_contain_text("Accepté")
     assert TradeOffer.objects.get().status == "accepted"
     assert OwnedCreature.objects.get(user=seller, creature=common).count == 2
     switch_player(page, seller, live_server.url)
-    page.goto(f"{live_server.url}/marche/")
+    page.goto(f"{live_server.url}/encheres/")
     page.get_by_label("Doublon à mettre aux enchères", exact=True).select_option(str(common.pk))
     page.get_by_label("Prix de départ (crédits)", exact=True).fill("3")
     page.get_by_role("button", name="Ouvrir mon enchère", exact=True).click()
@@ -74,12 +76,12 @@ def test_trade_and_auction_transfers_between_players(page, live_server, login_pl
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.locator(".auction-card").screenshot(path=str(Path(".tools") / f"auction-{width}.png"))
     switch_player(page, buyer, live_server.url)
-    page.goto(f"{live_server.url}/marche/")
+    page.goto(f"{live_server.url}/encheres/")
     page.locator('.bid-form input[name="amount"]').fill("5")
     page.get_by_role("button", name="Enchérir", exact=True).click()
     expect(page.locator("[data-market-balance]").first).to_have_text("5")
     switch_player(page, third, live_server.url)
-    page.goto(f"{live_server.url}/marche/")
+    page.goto(f"{live_server.url}/encheres/")
     page.get_by_role("button", name="Enchérir", exact=True).click()
     expect(page.locator("[data-market-balance]").first).to_have_text("4")
     assert Wallet.objects.get(user=buyer).market_balance == 10
@@ -148,6 +150,7 @@ def test_manual_market_mission_and_global_history(
     expect(page.locator("[data-market-balance]").first).to_have_text("15")
     expect(page.locator("[data-balance]").first).to_have_text("10")
     expect(page.get_by_role("button", name="Mission récompensée aujourd'hui")).to_be_disabled()
+    page.goto(f"{live_server.url}/encheres/")
     expect(page.locator(".auction-history")).to_contain_text("7 crédits")
     expect(page.locator(".auction-history")).to_contain_text("Vendu")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

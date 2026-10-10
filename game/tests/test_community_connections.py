@@ -1,12 +1,10 @@
-import uuid
-
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from game import market
-from game.models import Creature, Discovery, DiscoveryReaction, OwnedCreature, TradeOffer
+from game.models import Creature, Discovery, DiscoveryReaction, FixedSale, OwnedCreature, TradeOffer
 from game.reactions import reaction_options, record_reaction
 from game.services import GameError
 
@@ -64,7 +62,9 @@ class CompatiblePlayerTests(TestCase):
                     elif kind == "auction":
                         reservation = market.create_auction(owner, creature.pk, 3)
                     else:
-                        reservation = market.create_sale(owner, creature.pk, 3, uuid.uuid4())
+                        reservation = FixedSale.objects.create(
+                            seller=owner, creature=creature, price=3
+                        )
                     self.assertEqual(market.compatible_players(self.user), [])
                     reservation.delete()
 
@@ -72,9 +72,9 @@ class CompatiblePlayerTests(TestCase):
         OwnedCreature.objects.filter(user=self.partner).update(count=5)
         market.create_trade(self.partner, self.third.pk, self.rare.pk, self.common.pk)
         market.create_auction(self.partner, self.rare.pk, 3)
-        market.create_sale(self.partner, self.rare.pk, 3, uuid.uuid4())
+        FixedSale.objects.create(seller=self.partner, creature=self.rare, price=3)
         self.assertEqual(market.compatible_players(self.user)[0].receive_count, 1)
-        market.create_sale(self.partner, self.rare.pk, 3, uuid.uuid4())
+        FixedSale.objects.create(seller=self.partner, creature=self.rare, price=3)
         self.assertEqual(market.compatible_players(self.user), [])
 
     def test_expired_trade_no_longer_hides_a_partner(self):
@@ -116,7 +116,7 @@ class CompatiblePlayerTests(TestCase):
 
     def test_market_shows_compatible_players_without_creating_proposals(self):
         self.client.force_login(self.user)
-        response = self.client.get(reverse("marketplace"))
+        response = self.client.get(reverse("trades"))
         self.assertContains(response, "Des joueurs compatibles avec ta collection")
         self.assertContains(response, self.partner.display_name)
         self.assertContains(response, f"?player={self.partner.pk}#echanges")

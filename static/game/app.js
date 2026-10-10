@@ -10,6 +10,12 @@
   const error = document.getElementById("draw-error");
   const status = document.getElementById("capsule-status");
   const idInput = form.elements.request_id;
+  const capsuleSelect = form.elements.capsule_type;
+  const counts = {};
+  if (capsuleSelect) Array.from(capsuleSelect.options).forEach((option) => { counts[option.value] = Number(option.dataset.count); });
+  let retryType = null;
+  const selectedType = () => capsuleSelect?.value || "classic";
+  const availableCount = () => selectedType() === "classic" ? balance : (counts[selectedType()] || 0);
   const storageKey = `lumen.pending.${form.dataset.user}`;
   let verified = form.dataset.emailVerified === "true";
   let balance = Number(document.querySelector("[data-balance]").textContent);
@@ -19,13 +25,28 @@
     try { window.LumenAudio?.play(name); } catch { /* Audio is optional. */ }
   };
   const updateButton = () => {
-    button.disabled = !verified || (balance === 0 && !pendingRetry);
+    button.disabled = busy || window.LumenWeeklyBusy || !verified || (availableCount() === 0 && !pendingRetry);
+    if (capsuleSelect) capsuleSelect.disabled = busy || pendingRetry;
+    const cost = document.getElementById("capsule-cost");
+    if (cost) cost.textContent = selectedType() === "classic" ? "✧ 1 éclat" : "1 capsule";
+    document.querySelectorAll("[data-capsule-odds]").forEach((el) => { el.hidden = el.dataset.capsuleOdds !== selectedType(); });
+    const weeklyButton = document.querySelector("#weekly-form button");
+    if (weeklyButton) weeklyButton.disabled = busy || window.LumenWeeklyBusy || !verified;
     label.textContent = pendingRetry ? "Réessayer le même tirage" : "Ouvrir une capsule";
   };
   const updateState = (data) => {
     if (typeof data.balance !== "number") return;
     balance = data.balance;
+    if (data.capsule_inventory && capsuleSelect) {
+      Object.assign(counts, data.capsule_inventory);
+      Array.from(capsuleSelect.options).forEach((option) => {
+        const count = option.value === "classic" ? balance : (counts[option.value] || 0);
+        option.textContent = option.textContent.split(" · ")[0] + " · " + count + " disponible" + (count > 1 ? "s" : "");
+      });
+    }
     if (typeof data.market_balance === "number") document.querySelectorAll("[data-market-balance]").forEach((el) => { el.textContent = data.market_balance; });
+    const pity = document.getElementById("pity-remaining");
+    if (pity && typeof data.pity_remaining === "number") pity.textContent = data.pity_remaining;
     verified = data.email_verified;
     document.querySelectorAll("[data-balance]").forEach((el) => { el.textContent = balance; });
     document.querySelector(".draw-footnote").textContent = data.draw_message;
@@ -59,14 +80,28 @@
     if (pending && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pending)) {
       idInput.value = pending;
       pendingRetry = true;
+      retryType = sessionStorage.getItem(storageKey + ".type") || "classic";
+      if (capsuleSelect) capsuleSelect.value = retryType;
     }
   } catch { /* Private browsers may disable session storage. */ }
+  window.LumenUpdateGame = (data) => {
+    if (data) {
+      updateState(data);
+      if (typeof data.discovered === "number") document.querySelectorAll("[data-discovered]").forEach(el => { el.textContent = data.discovered; });
+      if (typeof data.total_draws === "number") document.querySelectorAll("[data-total-draws]").forEach(el => { el.textContent = data.total_draws; });
+      if (typeof data.objectives_ready === "number") document.getElementById("objective-hint").textContent = data.objectives_ready ? data.objectives_ready + " récompense(s) à réclamer" : "Des rencontres garanties à 3, 12, 40, 75, 150 et 300 capsules";
+    }
+    updateButton();
+  };
   updateButton();
+  capsuleSelect?.addEventListener("change", updateButton);
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (busy || button.disabled) return;
+    if (busy || window.LumenWeeklyBusy || window.LumenReveal?.busy || button.disabled) return;
     busy = true;
+    if (capsuleSelect) capsuleSelect.disabled = true;
+    retryType = selectedType();
     button.disabled = true;
     label.textContent = "Une rencontre se prépare…";
     error.hidden = true;
@@ -85,13 +120,16 @@
     stage.setAttribute("aria-busy", "true");
     playSound("opening");
     try { sessionStorage.setItem(storageKey, idInput.value); } catch { /* See above. */ }
+    const payload = new URLSearchParams(new FormData(form));
+    payload.set("capsule_type", retryType);
+    try { sessionStorage.setItem(storageKey + ".type", retryType); } catch {}
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 20000);
     pendingRetry = true;
     try {
       const response = await fetch(form.action, {
         method: "POST",
-        body: new URLSearchParams(new FormData(form)),
+        body: payload,
         headers: { "Accept": "application/json" },
         credentials: "same-origin",
         signal: abort.signal,
@@ -109,7 +147,7 @@
       updateState(data);
       if (!response.ok && (response.status === 403 || response.status === 409)) {
         pendingRetry = false;
-        try { sessionStorage.removeItem(storageKey); } catch { /* See above. */ }
+        try { sessionStorage.removeItem(storageKey); sessionStorage.removeItem(storageKey + ".type"); } catch { /* See above. */ }
       }
       if (!response.ok) throw new Error(data.error || "Le tirage n'a pas pu être effectué.");
       // The response is authoritative; never compute credits or rarity in the browser.
@@ -119,7 +157,7 @@
       if (objectiveHint && typeof data.objectives_ready === "number") {
         objectiveHint.textContent = data.objectives_ready
           ? `${data.objectives_ready} récompense${data.objectives_ready > 1 ? "s" : ""} à réclamer`
-          : "Des rencontres garanties à 3, 12 et 40 capsules";
+          : "Des rencontres garanties à 3, 12, 40, 75, 150 et 300 capsules";
       }
       const img = document.getElementById("result-image");
       img.src = data.image;
@@ -135,8 +173,11 @@
       result.className = `draw-result ${rarity}`;
       idInput.value = data.next_request_id;
       pendingRetry = false;
-      try { sessionStorage.removeItem(storageKey); } catch { /* See above. */ }
-      if (!reduced) await new Promise((resolve) => setTimeout(resolve, Math.max(0, 1300 - (Date.now() - started))));
+      try { sessionStorage.removeItem(storageKey); sessionStorage.removeItem(storageKey + ".type"); } catch { /* See above. */ }
+      if (window.LumenReveal) {
+        await window.LumenReveal.run([data], started);
+      } else {
+      if (!reduced) await new Promise((resolve) => setTimeout(resolve, Math.max(0, 2100 - (Date.now() - started))));
       stage.setAttribute("data-rarity", rarity);
       stage.classList.add("opening");
       if (status) status.textContent = "L'esprit approche…";
@@ -150,6 +191,7 @@
       result.setAttribute("aria-live", "polite");
       playSound(`reveal-${["common", "uncommon", "rare", "epic", "legendary", "superlegend"].includes(data.rarity)
         ? data.rarity : "common"}`);
+      }
     } catch (err) {
       capsule.hidden = hadResult;
       result.hidden = !hadResult;
@@ -164,8 +206,8 @@
       stage.classList.remove("opening");
       if (status) status.hidden = true;
       stage.removeAttribute("aria-busy");
-      updateButton();
       busy = false;
+      updateButton();
     }
   });
 })();

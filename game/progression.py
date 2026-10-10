@@ -4,6 +4,9 @@ OBJECTIVES = (
     {"code": "first_steps", "title": "Les premiers pas", "target": 3, "slug": "sylve"},
     {"code": "tidal_friend", "title": "Un air de marée", "target": 12, "slug": "ondine"},
     {"code": "sunrise", "title": "Au bout du voyage", "target": 40, "slug": "helios"},
+    {"code": "eclipse_75", "title": "Soleil et lune", "target": 75, "slug": "eclipse"},
+    {"code": "artemis_150", "title": "Gardien des forêts", "target": 150, "slug": "artemis"},
+    {"code": "eternity_300", "title": "Un voyage éternel", "target": 300, "slug": "eternite"},
 )
 
 APPEARANCES = (

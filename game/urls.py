@@ -1,9 +1,12 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import market_views, notifications, reaction_views, views
+from . import market_views, notifications, reaction_views, reward_views, views
 
 urlpatterns = [
+    path("capsules/hebdomadaire/ouvrir/", reward_views.weekly_open, name="weekly_open"),
+    path("collection/<int:creature_id>/vendre/", reward_views.quick_sale, name="quick_sale"),
+    path("encheres/actualites/", reward_views.auction_updates, name="auction_updates"),
     path("", views.home, name="home"),
     path("jouer/", views.play, name="play"),
     path("collection/", views.collection, name="collection"),
@@ -27,10 +30,17 @@ urlpatterns = [
         "marche/mission/recevoir/", market_views.market_mission_reward, name="market_mission_reward"
     ),
     path("marche/", market_views.marketplace, name="marketplace"),
-    path("marche/ventes/creer/", market_views.sale_create, name="sale_create"),
+    path("encheres/", market_views.auctions, name="auctions"),
+    path("echanges/", market_views.trades, name="trades"),
     path(
-        "marche/ventes/<int:sale_id>/<slug:action>/", market_views.sale_action, name="sale_action"
+        "marche/capsules/<slug:capsule_type>/acheter/", market_views.capsule_buy, name="capsule_buy"
     ),
+    path(
+        "bonus/quotidien/<int:reward_id>/reveler/",
+        market_views.daily_reward_reveal,
+        name="daily_reward_reveal",
+    ),
+    path("nouveautes/", views.release_notes, name="release_notes"),
     path("notifications/", notifications.inbox, name="notifications"),
     path("notifications/actualites/", notifications.updates, name="notification_updates"),
     path("notifications/lire/", notifications.mark_read, name="notifications_read"),

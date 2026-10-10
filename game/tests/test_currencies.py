@@ -18,12 +18,11 @@ from game.services import (
     claim_daily_challenge,
     claim_market_mission,
     daily_challenge,
-    grant_market_daily,
     perform_draw,
 )
 from game.social import record_social
 
-from .helpers import make_user, seed_catalog
+from .helpers import grant_market_daily, make_user, seed_catalog
 
 
 class CurrencyTests(TestCase):
@@ -33,6 +32,11 @@ class CurrencyTests(TestCase):
         cls.user = make_user()
         cls.other = make_user("other-currency@example.invalid")
         cls.creature = Creature.objects.get(slug="mousse")
+
+    def setUp(self):
+        self.daily_roll = patch("game.services.secrets.randbelow", return_value=99)
+        self.daily_roll.start()
+        self.addCleanup(self.daily_roll.stop)
 
     def wallet(self):
         return Wallet.objects.get(user=self.user)
@@ -50,7 +54,7 @@ class CurrencyTests(TestCase):
         with patch("game.services.timezone.localdate", return_value=tomorrow):
             self.client.get(reverse("play"))
             self.client.get(reverse("play"))
-        self.assertEqual(self.wallet().market_balance, 20)
+        self.assertEqual(self.wallet().market_balance, 25)
         call_command("audit_credits", stdout=io.StringIO())
 
     def test_unverified_account_receives_no_market_credit_until_verified(self):
@@ -159,11 +163,11 @@ class CurrencyTests(TestCase):
                 ends_at=timezone.now() - timedelta(days=1),
             )
         self.client.force_login(self.user)
-        response = self.client.get(reverse("marketplace"))
+        response = self.client.get(reverse("auctions"))
         self.assertContains(response, "Historique des enchères.")
         self.assertNotContains(response, self.other.email)
         self.assertEqual(response.context["auction_history"].paginator.count, 21)
         self.assertNotIn(active, response.context["auction_history"])
         self.assertEqual(len(response.context["auction_history"]), 20)
-        response = self.client.get(reverse("marketplace"), {"history_page": 2})
+        response = self.client.get(reverse("auctions"), {"history_page": 2})
         self.assertEqual(len(response.context["auction_history"]), 1)

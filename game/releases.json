@@ -1,0 +1,32 @@
+[
+  {
+    "version": "0.3.0",
+    "date": "2026-10-10",
+    "new": [
+      "Une capsule gratuite chaque semaine : cinq Lumens et au moins un Épique.",
+      "Sept récompenses de connexion consécutive, jusqu’à une capsule Épique.",
+      "Vendez vos doublons depuis la collection, avec un prix selon leur rareté.",
+      "Un Épique ou mieux garanti au plus tard après 30 capsules classiques."
+    ],
+    "fixes": [
+      "Un compte à rebours à la seconde et une synchronisation des enchères.",
+      "Des ouvertures plus spectaculaires, avec une option pour passer l’animation."
+    ]
+  },
+  {
+    "version": "0.2.0",
+    "date": "2026-10-10",
+    "new": [
+      "Trois nouvelles capsules : Rare, Épique et Légendaire, à acheter avec des crédits.",
+      "Un cadeau animé à ton premier retour quotidien : 10 crédits ou une capsule Rare.",
+      "Six Lumens au marché chaque jour, un par rareté.",
+      "Des pages distinctes pour les enchères et les échanges, avec leurs historiques.",
+      "De nouvelles récompenses à 75, 150 et 300 capsules ouvertes.",
+      "Une musique douce pour accompagner ton exploration."
+    ],
+    "fixes": [
+      "Les informations sur les raretés et les monnaies ont été actualisées.",
+      "Les ventes libres sont retirées ; l’achat immédiat des enchères reste disponible."
+    ]
+  }
+]

@@ -7,7 +7,6 @@
 
 .auction-history-scroll{max-width:100%;overflow-x:auto}.auction-history{width:100%;border-collapse:collapse;min-width:680px;text-align:left}.auction-history th,.auction-history td{padding:1rem;border-bottom:1px solid var(--border,#ddd)}.auction-history td small{display:block;margin-top:.3rem}.auction-history a{color:inherit}.market-section progress{display:block;width:100%;margin-bottom:1rem}
 .collection-search{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;margin:24px 0}.collection-search .form-field{flex:1;min-width:180px;margin:0}.collection-search input{max-width:100%}.auction-card form+form{margin-top:12px}.encouragement-list{display:grid;width:100%;gap:8px}.encouragement-list p{margin-bottom:12px;white-space:pre-wrap}.notification-list{display:grid;gap:12px}.notification-list article{overflow-wrap:anywhere}.notification-list article p{line-height:1.6}.notification-list article.unread{border-left:4px solid var(--green)}
-#ventes-libres>.form-panel{max-width:640px;margin-bottom:24px}#ventes-libres select{width:100%;padding:13px;border:1px solid #d6decf;border-radius:12px;background:#fafbf6;color:var(--ink);font:inherit}
 
 .trade-suggestions{margin:25px 0;overflow-wrap:anywhere}
 .trade-suggestions h3{font-size:24px;margin-bottom:12px}
@@ -29,3 +28,26 @@
 .compatible-grid>.market-empty{grid-column:1/-1;margin:0}
 @media(max-width:1000px){.compatible-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.compatible-grid{grid-template-columns:1fr}}
+
+.capsule-icon { display:block; font-size:4rem; color:#aa79b7; }
+.capsule-probabilities { text-align:left; margin:1rem 0; }
+.capsule-probabilities summary { cursor:pointer; margin-bottom:.7rem; }
+.capsule-odds { margin:1rem 0; }
+.release-list { display:grid; gap:1.5rem; max-width:850px; margin:auto; }
+.release-list li { margin:.6rem 0; line-height:1.6; }
+.daily-reward { text-align:center; border:1px solid #ddd1e5; background:#faf5ff; border-radius:20px; padding:1.5rem; margin-bottom:1.5rem; }
+.daily-reward-art { font-size:3rem; color:#a66aba; }
+.daily-reward form { margin-top:.8rem; }
+.daily-reward-animated .daily-reward-art { animation:daily-gift 1.2s ease-out; }
+@keyframes daily-gift { from { opacity:0; transform:scale(.3) rotate(-30deg); } to { opacity:1; transform:scale(1) rotate(0); } }
+@media (prefers-reduced-motion:reduce) { .daily-reward-art { animation:none; } }
+
+.draw-form{flex-direction:column;gap:12px;max-width:380px;margin:0 auto}.draw-form .form-field{margin-bottom:0}.draw-form select{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--white);padding:10px 12px;font:inherit}.draw-form .draw-button{width:100%;min-width:0}.daily-reward .eyebrow{justify-content:center}
+
+.weekly-card,.streak-card{padding:25px;border-radius:22px;border:1px solid #dacded;background:linear-gradient(135deg,#f7f2ff,#edf2f8)}
+.weekly-card h2,.streak-card h2{font-size:24px;margin:14px 0}.weekly-card p,.streak-card p{font-size:12px;line-height:1.8}.weekly-card .tiny{display:block;margin-top:12px}
+.streak-track{list-style:none;padding:0;margin:20px 0;display:grid;gap:8px}.streak-track li{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:10px;border:1px solid #e1dce9;border-radius:10px;font-size:11px;background:#fff8}.streak-track li[aria-current]{border-color:#8872ad;box-shadow:0 0 0 1px #8872ad}.streak-track .received{background:#e5eddd}.streak-track strong{margin-left:auto}
+.pity-note{font-size:12px;line-height:1.8;padding:12px;border-radius:12px;background:#f0eef7}.weekly-results{margin-top:30px;scroll-margin-top:20px}.weekly-result-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}.weekly-result{padding:20px 12px;text-align:center;background:#fffdf6;border:1px solid #ded8eb;border-radius:20px;min-width:0}.weekly-result img{width:100%;max-width:140px;height:auto}.weekly-result h3{font-size:17px}.weekly-result p{font-size:11px}
+.quick-sale{margin-top:14px;border-top:1px solid #ded8d0;padding-top:12px;font-size:11px}.quick-sale summary{cursor:pointer;font-weight:600;line-height:1.7}.quick-sale form{display:grid;gap:10px;margin-top:10px}.quick-sale input[type=number]{width:100%;padding:9px;border:1px solid #cdd6c6;border-radius:8px}.quick-sale p{margin:0}.sale-total{font-weight:600}
+.auction-countdown{font-size:26px!important;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.08em;color:#34564a;background:#eef3e9;padding:12px;border-radius:12px}.auction-countdown.ending-soon{color:#984526;background:#fff0de;border:1px solid #e5b38e}
+@media(max-width:780px){.weekly-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.weekly-result:last-child{grid-column:1/-1}.weekly-card,.streak-card{padding:22px}}

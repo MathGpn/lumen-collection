@@ -5,6 +5,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models, transaction
 from django.db.models.functions import Lower
 
+from .capsules import CAPSULE_TYPES
 from .catalog import RARITIES
 from .progression import APPEARANCES, REFUGE_CAPACITY, REFUGE_DECORATIONS, REFUGE_THEMES
 
@@ -86,16 +87,40 @@ class Creature(models.Model):
 
 
 class Draw(models.Model):
+    capsule_type = models.CharField(
+        max_length=12,
+        choices=(*CAPSULE_TYPES, ("weekly", "Hebdomadaire")),
+        default="classic",
+        db_default="classic",
+    )
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="draws")
     request_id = models.UUIDField()
     creature = models.ForeignKey(Creature, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
     was_new = models.BooleanField()
+    weekly_opening = models.ForeignKey(
+        "WeeklyOpening", null=True, blank=True, on_delete=models.CASCADE, related_name="draws"
+    )
+    weekly_position = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
         constraints = [
-            models.UniqueConstraint(fields=["user", "request_id"], name="draw_request_unique")
+            models.UniqueConstraint(fields=["user", "request_id"], name="draw_request_unique"),
+            models.UniqueConstraint(
+                fields=["weekly_opening", "weekly_position"], name="weekly_draw_slot"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(weekly_opening__isnull=True, weekly_position__isnull=True)
+                | models.Q(
+                    weekly_opening__isnull=False,
+                    weekly_position__isnull=False,
+                    weekly_position__gte=1,
+                    weekly_position__lte=5,
+                    capsule_type="weekly",
+                ),
+                name="weekly_draw_valid",
+            ),
         ]
 
 
@@ -312,7 +337,10 @@ class CreditMovement(models.Model):
                         models.Q(currency="market")
                         & (
                             models.Q(
-                                kind="daily", amount=10, grant_date__isnull=False, draw__isnull=True
+                                kind="daily",
+                                amount__in=[10, 15, 25, 30, 35],
+                                grant_date__isnull=False,
+                                draw__isnull=True,
                             )
                             | models.Q(
                                 kind="challenge",
@@ -389,14 +417,23 @@ class MarketGate(models.Model):
 
 
 class DailyOffer(models.Model):
-    day = models.DateField(unique=True)
+    day = models.DateField()
+    rarity = models.CharField(
+        max_length=12, choices=[(r, label) for r, label, _ in RARITIES], default="", db_default=""
+    )
     creature = models.ForeignKey(Creature, on_delete=models.PROTECT)
     price = models.PositiveIntegerField()
 
     class Meta:
         constraints = [
-            models.CheckConstraint(condition=models.Q(price__gte=1), name="daily_offer_positive")
+            models.CheckConstraint(condition=models.Q(price__gte=1), name="daily_offer_positive"),
+            models.UniqueConstraint(fields=["day", "rarity"], name="daily_offer_rarity_once"),
         ]
+
+    def save(self, *args, **kwargs):
+        if not self.rarity:
+            self.rarity = self.creature.rarity
+        super().save(*args, **kwargs)
 
 
 class ShopPurchase(models.Model):
@@ -548,3 +585,100 @@ class RateBucket(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["key", "window"], name="rate_bucket_unique")]
+
+
+class CapsuleInventory(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="capsule_inventory")
+    capsule_type = models.CharField(max_length=12, choices=CAPSULE_TYPES[1:])
+    quantity = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "capsule_type"], name="capsule_inventory_once"),
+            models.CheckConstraint(
+                condition=models.Q(capsule_type__in=["rare", "epic", "legendary"]),
+                name="capsule_inventory_type",
+            ),
+        ]
+
+
+class CapsulePurchase(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="capsule_purchases")
+    request_id = models.UUIDField()
+    capsule_type = models.CharField(max_length=12, choices=CAPSULE_TYPES[1:])
+    price = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "request_id"], name="capsule_purchase_once"),
+            models.CheckConstraint(
+                condition=models.Q(price__gte=1), name="capsule_purchase_positive"
+            ),
+        ]
+
+
+class DailyReward(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="daily_rewards")
+    day = models.DateField()
+    kind = models.CharField(
+        max_length=12,
+        choices=[("credits", "Crédits"), ("rare", "Capsule Rare"), ("epic", "Capsule Épique")],
+    )
+    cycle_day = models.PositiveSmallIntegerField(default=0, db_default=0)
+    amount = models.PositiveIntegerField(default=10, db_default=10)
+    revealed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "day"], name="daily_reward_once"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["credits", "rare", "epic"]), name="daily_reward_kind"
+            ),
+            models.CheckConstraint(condition=models.Q(cycle_day__lte=7), name="daily_cycle_valid"),
+        ]
+
+
+class ClassicPity(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="classic_pity")
+    misses = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(misses__lte=29), name="pity_bounded")
+        ]
+
+
+class WeeklyOpening(models.Model):
+    @property
+    def ordered_draws(self):
+        return self.draws.select_related("creature").order_by("weekly_position")
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="weekly_openings")
+    week = models.DateField()
+    request_id = models.UUIDField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "week"], name="weekly_opening_once"),
+            models.UniqueConstraint(fields=["user", "request_id"], name="weekly_request_once"),
+        ]
+
+
+class QuickSale(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="quick_sales")
+    creature = models.ForeignKey(Creature, on_delete=models.PROTECT)
+    request_id = models.UUIDField()
+    quantity = models.PositiveIntegerField()
+    unit_price = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "request_id"], name="quick_sale_once"),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gte=1, unit_price__gte=1), name="quick_sale_positive"
+            ),
+        ]

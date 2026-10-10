@@ -4,9 +4,9 @@
   <div class="hero-copy">
     <div class="eyebrow"><span class="status-dot"></span> BIENVENUE DANS L'ARCHIPEL</div>
     <h1>Un petit tirage.<br>Une grande<br><em>découverte.</em></h1>
-    <p class="hero-description">{{ total_creatures }} créatures. Quatre raretés. Et ce petit frisson de découvrir celle qui rejoindra ta collection.</p>
+    <p class="hero-description">{{ total_creatures }} créatures. {{ rarity_count }} raretés. Et ce petit frisson de découvrir celle qui rejoindra ta collection.</p>
     <div class="hero-actions"><a class="button" href="{% if user.is_authenticated %}{% url 'play' %}{% else %}{% url 'signup' %}{% endif %}">Commencer l'aventure <span aria-hidden="true">↗</span></a><a class="text-link" href="{% url 'rules' %}">Comment ça marche <span aria-hidden="true">→</span></a></div>
-    <div class="hero-caption"><span aria-hidden="true">✧</span> 10 crédits offerts à l'inscription · Jeu gratuit · Aucun achat</div>
+    <div class="hero-caption"><span aria-hidden="true">✧</span> 10 éclats offerts à l'inscription · Jeu gratuit · Aucun achat</div>
   </div>
   <div class="hero-art" aria-label="Aperçu des créatures Mousse, Astral et Aurora">
     <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><span class="art-spark spark-one" aria-hidden="true">✧</span><span class="art-spark spark-two" aria-hidden="true">✦</span>
@@ -14,6 +14,6 @@
     <span class="art-note">La prochaine découverte<br>pourrait être la tienne.</span>
   </div>
 </section>
-<section class="intro-strip" aria-label="Le jeu en quelques chiffres"><div><strong>{{ total_creatures }}</strong><span>créatures originales</span></div><div><strong>6</strong><span>niveaux de rareté</span></div><div><strong>+5</strong><span>crédits chaque jour</span></div><div><strong>100 %</strong><span>collection virtuelle</span></div></section>
-<section class="how-section"><div class="section-heading"><div><div class="eyebrow">TA PETITE PAUSE DÉCOUVERTE</div><h2>Une collection, une carte à la fois.</h2></div><span class="subtle">Pas de combat. Juste de jolies rencontres.</span></div><div class="step-grid"><article><span class="step-number">01</span><h3>Ouvre une capsule</h3><p>Un crédit, un tirage. La rareté est choisie au hasard, avec des probabilités toujours visibles.</p></article><article><span class="step-number">02</span><h3>Rencontre un esprit</h3><p>Mousse, Astral, Aurora… Chaque créature a son caractère et sa place dans l'archipel.</p></article><article><span class="step-number">03</span><h3>Complète ta collection</h3><p>Retrouve tes découvertes à chaque connexion. Et reviens réclamer cinq capsules chaque jour.</p></article></div></section>
+<section class="intro-strip" aria-label="Le jeu en quelques chiffres"><div><strong>{{ total_creatures }}</strong><span>créatures originales</span></div><div><strong>{{ rarity_count }}</strong><span>niveaux de rareté</span></div><div><strong>+5</strong><span>éclats chaque jour</span></div><div><strong>100 %</strong><span>collection virtuelle</span></div></section>
+<section class="how-section"><div class="section-heading"><div><div class="eyebrow">TA PETITE PAUSE DÉCOUVERTE</div><h2>Une collection, une carte à la fois.</h2></div><span class="subtle">Pas de combat. Juste de jolies rencontres.</span></div><div class="step-grid"><article><span class="step-number">01</span><h3>Ouvre une capsule</h3><p>Un éclat pour une capsule classique. La rareté est choisie au hasard, avec des probabilités toujours visibles.</p></article><article><span class="step-number">02</span><h3>Rencontre un esprit</h3><p>Mousse, Astral, Aurora… Chaque créature a son caractère et sa place dans l'archipel.</p></article><article><span class="step-number">03</span><h3>Complète ta collection</h3><p>Retrouve tes découvertes à chaque connexion. Et reviens réclamer cinq capsules chaque jour.</p></article></div></section>
 {% endblock %}

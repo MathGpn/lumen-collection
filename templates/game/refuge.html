@@ -18,7 +18,7 @@
 <section class="social-panel" aria-label="Rencontrer cet explorateur">
   <form id="refuge-visit-form" method="post" action="{% url 'social_action' owner.pk 'visit' %}">{% csrf_token %}<button class="button secondary small" {% if not email_verified %}disabled{% endif %}>Valider ma visite</button></form><span id="visit-status" role="status"></span>
   <form method="post" action="{% url 'social_action' owner.pk 'encourage' %}">{% csrf_token %}<div class="form-field"><label for="encouragement-message">Petit message (facultatif, 160 caractères)</label><input id="encouragement-message" name="message" maxlength="160" {% if encouraged %}disabled{% endif %}></div><button class="button secondary small" {% if encouraged or not email_verified %}disabled{% endif %}>{% if encouraged %}Encouragement envoyé aujourd'hui ✓{% else %}Envoyer un encouragement ♡{% endif %}</button></form>
-  <a class="button secondary small" href="{% url 'marketplace' %}?player={{ owner.pk }}#echanges">Échanger un doublon ⇄</a><p class="tiny">Un encouragement par joueur et par jour. Chaque visite d'un refuge différent peut compter pour le défi du jour.</p>
+  <a class="button secondary small" href="{% url 'trades' %}?player={{ owner.pk }}#echanges">Échanger un doublon ⇄</a><p class="tiny">Un encouragement par joueur et par jour. Chaque visite d'un refuge différent peut compter pour le défi du jour.</p>
 </section>
 <script src="{% static 'game/social.js' %}" defer></script>
 {% endif %}

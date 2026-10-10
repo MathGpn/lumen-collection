@@ -19,6 +19,7 @@ from .models import (
     FixedSale,
     MarketGate,
     OwnedCreature,
+    QuickSale,
     ShopPurchase,
     TradeOffer,
     User,
@@ -233,25 +234,26 @@ def remove_duplicate(user_id, creature_id):
 
 
 @transaction.atomic
-def daily_offer():
+def daily_offers():
+    lock_market()
     today = timezone.localdate()
-    existing = DailyOffer.objects.select_related("creature").filter(day=today).first()
-    if existing:
-        return existing
-    # The shop chooses the six rarity tiers equally; capsule probabilities are unchanged.
-    rarity = secrets.choice([r for r, _, _ in RARITIES])
-    candidates = list(Creature.objects.filter(rarity=rarity))
-    if not candidates:
-        raise GameError("La boutique est temporairement indisponible.")
-    creature = secrets.choice(candidates)
-    offer, _ = DailyOffer.objects.get_or_create(
-        day=today,
-        defaults={
-            "creature": creature,
-            "price": SHOP_PRICES[rarity],
-        },
-    )
-    return offer
+    offers = []
+    for rarity, _, _ in RARITIES:
+        offer = (
+            DailyOffer.objects.select_related("creature").filter(day=today, rarity=rarity).first()
+        )
+        if not offer:
+            candidates = list(Creature.objects.filter(rarity=rarity))
+            if not candidates:
+                raise GameError("La boutique est temporairement indisponible.")
+            offer = DailyOffer.objects.create(
+                day=today,
+                rarity=rarity,
+                creature=secrets.choice(candidates),
+                price=SHOP_PRICES[rarity],
+            )
+        offers.append(offer)
+    return offers
 
 
 @transaction.atomic
@@ -555,49 +557,12 @@ def retire_market_user(user_id):
         auction_finished(auction)
 
 
-@transaction.atomic
 def create_sale(user, creature_id, price, request_id):
-    lock_market()
-    lock_accounts([user.pk])
-    if existing := FixedSale.objects.filter(seller=user, request_id=request_id).first():
-        return existing
-    if not 1 <= price <= MAX_BID:
-        raise GameError("Le prix doit être compris entre 1 et 10 000 crédits.")
-    if available_duplicates(user.pk, creature_id) < 1:
-        raise GameError("Seul un doublon disponible peut être vendu.")
-    return FixedSale.objects.create(
-        seller=user, creature_id=creature_id, price=price, request_id=request_id
-    )
+    raise GameError("Les ventes libres ne sont plus disponibles.")
 
 
-@transaction.atomic
 def buy_sale(user, sale_id):
-    lock_market()
-    sale = FixedSale.objects.filter(pk=sale_id).first()
-    if not sale:
-        raise GameError("Cette vente n'existe plus.")
-    if sale.status == "sold" and sale.buyer_id == user.pk:
-        return False
-    if sale.status != "active" or sale.seller_id == user.pk:
-        raise GameError("Cette vente n'est pas disponible pour cet achat.")
-    wallets = lock_accounts([user.pk, sale.seller_id])
-    if available_duplicates(sale.seller_id, sale.creature_id, exclude_sale=sale.pk) < 1:
-        raise GameError("Ce doublon n'est plus disponible.")
-    credit(wallets[user.pk], "shop", -sale.price, f"fixed-sale:{sale.pk}")
-    credit(wallets[sale.seller_id], "sale", sale.price, f"fixed-sale:{sale.pk}")
-    remove_duplicate(sale.seller_id, sale.creature_id)
-    add_copy(user.pk, sale.creature_id)
-    sale.buyer = user
-    sale.status = "sold"
-    sale.save(update_fields=["buyer", "status"])
-    for user_id in (user.pk, sale.seller_id):
-        notify(
-            user_id,
-            f"fixed-sale:{sale.pk}:sold",
-            f"{sale.creature.name} vendu à {user.display_name} pour {sale.price} crédits.",
-            "#ventes-libres",
-        )
-    return True
+    raise GameError("Les ventes libres ne sont plus disponibles.")
 
 
 @transaction.atomic
@@ -612,3 +577,46 @@ def cancel_sale(user, sale_id):
     sale.status = "cancelled"
     sale.save(update_fields=["status"])
     return True
+
+
+QUICK_SALE_PRICES = {
+    "common": 1,
+    "uncommon": 3,
+    "rare": 6,
+    "epic": 12,
+    "legendary": 30,
+    "superlegend": 60,
+}
+
+
+@transaction.atomic
+def quick_sell(user, creature_id, quantity, request_id):
+    lock_market()
+    wallets = lock_accounts([user.pk])
+    existing = QuickSale.objects.filter(user=user, request_id=request_id).first()
+    if existing:
+        return existing
+    if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity < 1:
+        raise GameError("Choisis une quantité entière positive.")
+    if available_duplicates(user.pk, creature_id) < quantity:
+        raise GameError(
+            "Tu n’as pas assez de doublons disponibles. "
+            "Les exemplaires réservés et ton dernier Lumen sont conservés."
+        )
+    creature = Creature.objects.get(pk=creature_id)
+    sale = QuickSale.objects.create(
+        user=user,
+        creature=creature,
+        quantity=quantity,
+        unit_price=QUICK_SALE_PRICES[creature.rarity],
+        request_id=request_id,
+    )
+    owned = OwnedCreature.objects.get(user=user, creature=creature)
+    owned.count -= quantity
+    if owned.appearance == "starlight" and owned.count < 4:
+        owned.appearance = "glow" if owned.count >= 2 else "natural"
+    if owned.appearance == "glow" and owned.count < 2:
+        owned.appearance = "natural"
+    owned.save(update_fields=["count", "appearance"])
+    credit(wallets[user.pk], "sale", quantity * sale.unit_price, f"quick-sale:{sale.pk}")
+    return sale

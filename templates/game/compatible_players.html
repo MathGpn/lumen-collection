@@ -7,7 +7,7 @@
       <a class="text-link compatible-name" href="{% url 'player_collection' player.pk %}">{{ player.display_name }}</a>
       <strong>Jusqu’à {{ player.match_count }} échange{{ player.match_count|pluralize }} pour enrichir vos deux collections</strong>
       <p>{{ player.receive_count }} Lumen{{ player.receive_count|pluralize }} te manque{{ player.receive_count|pluralize:',nt' }} parmi ses doublons.<br>{{ player.give_count }} Lumen{{ player.give_count|pluralize }} lui manque{{ player.give_count|pluralize:'nt' }} parmi les tiens.</p>
-      <a class="button secondary small full" href="{% url 'marketplace' %}?player={{ player.pk }}#echanges">Voir nos échanges</a>
+      <a class="button secondary small full" href="{% url 'trades' %}?player={{ player.pk }}#echanges">Voir nos échanges</a>
     </article>
     {% empty %}
     <p class="market-empty">{% if not email_verified %}Vérifie ton email pour trouver des partenaires d’échange.{% else %}Aucun joueur compatible pour le moment. De nouvelles collections ou des doublons libérés peuvent créer des possibilités : repasse bientôt.{% endif %}</p>

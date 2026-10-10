@@ -69,3 +69,11 @@
 .echo-reaction:hover:not(:disabled){border-color:var(--green)}.echo-reaction:disabled{opacity:.6;cursor:default}
 .reaction-summary{cursor:default}.echo-content .reaction-status{margin:8px 0 0}.reaction-status:empty{display:none}
 @media(max-width:480px){.echo-content{flex-basis:190px}.echo-reaction{padding:8px 10px}}
+
+.draw-stage.drawing .ring-two{animation:portal-converge 2.1s cubic-bezier(.4,0,.2,1) both}.draw-stage.opening .portal-nebula{filter:blur(12px);opacity:1;animation:nebula-turn 2s linear infinite}.draw-stage.opening .stage-star{transform:scale(1.6);transition:transform .8s}
+.draw-stage:is([data-rarity="epic"],[data-rarity="legendary"],[data-rarity="superlegend"]).revealed{box-shadow:inset 0 0 70px rgba(var(--portal-color),.22),0 0 24px rgba(var(--portal-color),.25)}
+.draw-stage:is([data-rarity="epic"],[data-rarity="legendary"],[data-rarity="superlegend"]).revealed .ring-one{animation:rare-halo 1.5s ease-out both}.draw-stage:is([data-rarity="epic"],[data-rarity="legendary"],[data-rarity="superlegend"]).revealed .portal-particles i{animation:rare-particles 1.3s ease-out both}
+@keyframes portal-converge{0%{transform:rotate(-28deg) scale(1)}70%{transform:rotate(100deg) scale(.65)}100%{transform:rotate(170deg) scale(.85)}}
+@keyframes rare-halo{from{transform:scale(.5);border-color:rgba(var(--portal-color),.8)}to{transform:scale(1.15);border-color:rgba(var(--portal-color),.25)}}
+@keyframes rare-particles{from{transform:translateY(20px) scale(2);opacity:1}to{transform:translateY(-25px) scale(.7);opacity:.4}}
+@media(prefers-reduced-motion:reduce){.draw-stage.drawing .ring-two,.draw-stage.revealed .ring-one,.draw-stage.revealed .portal-particles i{animation:none!important}}

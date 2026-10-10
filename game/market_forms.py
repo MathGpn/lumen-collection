@@ -118,14 +118,3 @@ class AuctionForm(forms.Form):
 
 class BidForm(forms.Form):
     amount = forms.IntegerField(min_value=1, max_value=MAX_BID)
-
-
-class SaleForm(forms.Form):
-    creature = CreatureChoiceField(label="Doublon à vendre", queryset=Creature.objects.none())
-    price = forms.IntegerField(label="Prix de vente (crédits)", min_value=1, max_value=MAX_BID)
-    request_id = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid4)
-
-    def __init__(self, user, *args, **kwargs):
-        kwargs.setdefault("auto_id", "sale_%s")
-        super().__init__(*args, **kwargs)
-        self.fields["creature"].queryset = duplicate_species(user)

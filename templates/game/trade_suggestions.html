@@ -12,7 +12,7 @@
         <span aria-hidden="true">⇄</span>
         <div><small>Tu reçois</small><img src="{% static suggestion.wanted.image_path %}" alt="" width="70" height="70" loading="lazy"><strong>{{ suggestion.wanted.name }}</strong><span class="rarity {{ suggestion.wanted.rarity }}">{{ suggestion.wanted.get_rarity_display }}</span><small>Te manque</small></div>
       </div>
-      <a class="button secondary small full" href="{% url 'marketplace' %}?player={{ partner.pk }}&amp;offered={{ suggestion.offered.pk }}&amp;wanted={{ suggestion.wanted.pk }}#trade-form" aria-label="Choisir {{ suggestion.offered.name }} contre {{ suggestion.wanted.name }}">Choisir cet échange</a>
+      <a class="button secondary small full" href="{% url 'trades' %}?player={{ partner.pk }}&amp;offered={{ suggestion.offered.pk }}&amp;wanted={{ suggestion.wanted.pk }}#trade-form" aria-label="Choisir {{ suggestion.offered.name }} contre {{ suggestion.wanted.name }}">Choisir cet échange</a>
     </article>
     {% endfor %}
   </div>
