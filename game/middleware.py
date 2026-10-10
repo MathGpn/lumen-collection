@@ -41,14 +41,12 @@ class MarketDailyMiddleware:
         if request.user.is_authenticated and request.user.is_active and request.user.email_verified:
             from django.utils import timezone
 
-            from .models import CreditMovement
+            from .models import DailyReward
             from .services import grant_market_daily
 
-            if not CreditMovement.objects.filter(
-                wallet__user=request.user,
-                currency="market",
-                kind="daily",
-                grant_date=timezone.localdate(),
+            if not DailyReward.objects.filter(
+                user=request.user,
+                day=timezone.localdate(),
             ).exists():
                 grant_market_daily(request.user)
         return self.get_response(request)

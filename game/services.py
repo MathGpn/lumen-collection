@@ -11,10 +11,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .analytics import track
+from .capsules import CAPSULE_PRICES, CAPSULE_WEIGHTS
 from .catalog import RARITIES
 from .models import (
+    CapsuleInventory,
+    CapsulePurchase,
     Creature,
     CreditMovement,
+    DailyReward,
     Discovery,
     Draw,
     OwnedCreature,
@@ -128,16 +132,26 @@ def game_state(user):
             amount=DAILY_CAPSULES,
         ).exists()
     )
+    inventory = dict(
+        CapsuleInventory.objects.filter(user=user).values_list("capsule_type", "quantity")
+    )
     if not verified:
         message = "Vérifie ton adresse email pour ouvrir une capsule."
-    elif balance:
+    elif balance or any(inventory.values()):
         message = "Un tirage = une créature · Les doublons sont conservés"
     elif daily_available:
         message = "Réclame ton bonus quotidien pour continuer à explorer."
     else:
         message = "Prochain bonus à minuit, heure de Paris. Ta collection reste accessible."
+    from .models import ClassicPity
+    from .rewards import history_misses, reward_state
+
+    pity = ClassicPity.objects.filter(user=user).first()
     return {
+        "pity_remaining": 30 - (pity.misses if pity else history_misses(user)),
+        "streak_rewards": reward_state(user),
         "balance": balance,
+        "capsule_inventory": inventory,
         "market_balance": wallet.market_balance if wallet else 0,
         "market_mission": daily_challenge(user, market=True),
         "email_verified": verified,
@@ -147,10 +161,13 @@ def game_state(user):
     }
 
 
-def choose_creature():
+def choose_creature(capsule_type="classic"):
+    weights = CAPSULE_WEIGHTS.get(capsule_type)
+    if weights is None:
+        raise GameError("Type de capsule inconnu.")
     roll = secrets.randbelow(1000)
     threshold = 0
-    for rarity, _, weight in RARITIES:
+    for (rarity, _, _), weight in zip(RARITIES, weights, strict=True):
         threshold += round(weight * 10)
         if roll < threshold:
             candidates = list(Creature.objects.filter(rarity=rarity).order_by("number"))
@@ -174,30 +191,61 @@ def lock_wallet(user):
 
 
 @transaction.atomic
-def perform_draw(user, request_id):
+def perform_draw(user, request_id, capsule_type="classic"):
     wallet = lock_wallet(user)
     existing = (
         Draw.objects.select_related("creature").filter(user=user, request_id=request_id).first()
     )
     if existing:
         return existing, wallet.balance
-    if wallet.balance < 1:
-        raise GameError("Tu n'as plus d'éclats. Reviens réclamer ton bonus quotidien.")
-    creature = choose_creature()
+    if capsule_type not in CAPSULE_WEIGHTS:
+        raise GameError("Type de capsule inconnu.")
+    inventory = None
+    if capsule_type == "classic":
+        if wallet.balance < 1:
+            raise GameError("Tu n'as plus d'éclats. Reviens réclamer ton bonus quotidien.")
+        from .models import ClassicPity
+        from .rewards import RARE_PLUS, choose_minimum, history_misses
+
+        pity, _ = ClassicPity.objects.get_or_create(
+            user=user, defaults={"misses": history_misses(user)}
+        )
+        creature = choose_minimum("epic") if pity.misses == 29 else choose_creature()
+        pity.misses = 0 if creature.rarity in RARE_PLUS else pity.misses + 1
+        pity.save(update_fields=["misses"])
+    else:
+        inventory = (
+            CapsuleInventory.objects.select_for_update()
+            .filter(user=user, capsule_type=capsule_type)
+            .first()
+        )
+        if not inventory or inventory.quantity < 1:
+            raise GameError("Tu n'as plus de capsule de ce type. Retrouve-les au marché.")
+        creature = choose_creature(capsule_type)
     owned, created = OwnedCreature.objects.get_or_create(user=user, creature=creature)
     if not created:
         owned.count = F("count") + 1
         owned.save(update_fields=["count"])
-    draw = Draw.objects.create(user=user, request_id=request_id, creature=creature, was_new=created)
+    draw = Draw.objects.create(
+        user=user,
+        request_id=request_id,
+        creature=creature,
+        was_new=created,
+        capsule_type=capsule_type,
+    )
     if created:
         announce_discovery(owned, "draw")
-    wallet.balance -= 1
-    wallet.save(update_fields=["balance"])
-    CreditMovement.objects.create(wallet=wallet, kind="draw", amount=-1, draw=draw)
+    if inventory is None:
+        wallet.balance -= 1
+        wallet.save(update_fields=["balance"])
+        CreditMovement.objects.create(wallet=wallet, kind="draw", amount=-1, draw=draw)
+    else:
+        inventory.quantity -= 1
+        inventory.save(update_fields=["quantity"])
     track(
         user.pk,
         "capsule_opened",
-        {"rarity": creature.rarity, "new_discovery": created},
+        {"rarity": creature.rarity, "new_discovery": created, "capsule_type": capsule_type},
         identity=draw.pk,
     )
     return draw, wallet.balance
@@ -295,17 +343,66 @@ def verify_email(token):
 def grant_market_daily(user):
     wallet = lock_wallet(user)
     today = timezone.localdate()
-    _, created = CreditMovement.objects.get_or_create(
+    if DailyReward.objects.filter(user=user, day=today).exists():
+        return False
+    # Preserve credits already granted by the previous version today.
+    legacy = CreditMovement.objects.filter(
+        wallet=wallet, currency="market", kind="daily", grant_date=today
+    ).exists()
+    from .rewards import STREAK_REWARDS, next_cycle_day
+
+    cycle_day = 0 if legacy else next_cycle_day(user, today)
+    kind, amount = ("credits", 10) if legacy else STREAK_REWARDS[cycle_day - 1]
+    DailyReward.objects.create(
+        user=user,
+        day=today,
+        kind=kind,
+        amount=amount,
+        cycle_day=cycle_day,
+        revealed_at=timezone.now() if legacy else None,
+    )
+    if not legacy:
+        if kind == "credits":
+            CreditMovement.objects.create(
+                wallet=wallet, currency="market", kind="daily", grant_date=today, amount=amount
+            )
+            wallet.market_balance += amount
+            wallet.save(update_fields=["market_balance"])
+        else:
+            inventory, _ = CapsuleInventory.objects.get_or_create(user=user, capsule_type=kind)
+            inventory.quantity = F("quantity") + 1
+            inventory.save(update_fields=["quantity"])
+
+    return not legacy
+
+
+@transaction.atomic
+def buy_capsule(user, capsule_type, request_id):
+    wallet = lock_wallet(user)
+    existing = CapsulePurchase.objects.filter(user=user, request_id=request_id).first()
+    if existing:
+        return existing, False
+    price = CAPSULE_PRICES.get(capsule_type)
+    if price is None:
+        raise GameError("Cette capsule n'est pas disponible à l'achat.")
+    if wallet.market_balance < price:
+        raise GameError("Tu n'as pas assez de crédits pour cette capsule.")
+    purchase = CapsulePurchase.objects.create(
+        user=user, request_id=request_id, capsule_type=capsule_type, price=price
+    )
+    wallet.market_balance -= price
+    wallet.save(update_fields=["market_balance"])
+    CreditMovement.objects.create(
         wallet=wallet,
         currency="market",
-        kind="daily",
-        grant_date=today,
-        defaults={"amount": 10},
+        kind="shop",
+        amount=-price,
+        reference=f"capsule:{purchase.pk}",
     )
-    if created:
-        wallet.market_balance += 10
-        wallet.save(update_fields=["market_balance"])
-    return created
+    inventory, _ = CapsuleInventory.objects.get_or_create(user=user, capsule_type=capsule_type)
+    inventory.quantity = F("quantity") + 1
+    inventory.save(update_fields=["quantity"])
+    return purchase, True
 
 
 @transaction.atomic

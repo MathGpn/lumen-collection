@@ -17,6 +17,7 @@ from game.models import (
     CreditMovement,
     DailyOffer,
     Discovery,
+    FixedSale,
     OwnedCreature,
     ShopPurchase,
     SocialAction,
@@ -28,11 +29,10 @@ from game.services import (
     GameError,
     claim_daily_challenge,
     daily_challenge,
-    grant_market_daily,
 )
 from game.social import record_social
 
-from .helpers import make_user, seed_catalog
+from .helpers import grant_market_daily, make_user, seed_catalog
 
 
 class MarketTests(TestCase):
@@ -62,14 +62,12 @@ class MarketTests(TestCase):
         return market.create_auction(self.seller, self.common.pk, 3)
 
     def test_daily_offer_is_shared_stable_and_rarity_prices_increase(self):
-        with patch("game.market.secrets.choice", side_effect=["legendary", self.legendary]):
-            first = market.daily_offer()
-        second = market.daily_offer()
-        self.assertEqual(first.pk, second.pk)
-        self.assertEqual(first.price, 60)
-        prices = [market.SHOP_PRICES[r] for r, _, _ in RARITIES]
-        self.assertEqual(prices, sorted(prices))
-        self.assertEqual(len(set(prices)), 6)
+        first = market.daily_offers()
+        second = market.daily_offers()
+        self.assertEqual([o.pk for o in first], [o.pk for o in second])
+        self.assertEqual([o.rarity for o in first], [r for r, _, _ in RARITIES])
+        self.assertEqual([o.price for o in first], [3, 6, 12, 25, 60, 120])
+        self.assertEqual(DailyOffer.objects.count(), 6)
 
     def test_shop_purchase_is_once_per_account_and_does_not_create_echo(self):
         offer = self.offer(self.legendary, 3)
@@ -154,7 +152,7 @@ class MarketTests(TestCase):
         self.owned.save()
         market.create_trade(self.seller, self.buyer.pk, self.common.pk, self.rare.pk)
         self.auction()
-        market.create_sale(self.seller, self.common.pk, 3, uuid.uuid4())
+        FixedSale.objects.create(seller=self.seller, creature=self.common, price=3)
         with self.assertNumQueries(4):
             cards = market.duplicate_cards(self.seller)
         self.assertEqual(
@@ -318,7 +316,7 @@ class MarketTests(TestCase):
         self.auction()
         self.assertEqual(self.client.get(reverse("marketplace")).status_code, 302)
         self.client.force_login(self.buyer)
-        response = self.client.get(reverse("marketplace"), {"player": self.seller.pk})
+        response = self.client.get(reverse("auctions"), {"player": self.seller.pk})
         self.assertContains(response, "Mousse")
         self.assertNotContains(response, self.seller.email)
         self.assertNotContains(response, self.third.email)

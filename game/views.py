@@ -220,7 +220,9 @@ def draw(request):
             return response
         return too_many()
     try:
-        result, _ = perform_draw(request.user, request_id)
+        result, _ = perform_draw(
+            request.user, request_id, request.POST.get("capsule_type", "classic")
+        )
     except GameError as exc:
         if wants_json:
             return JsonResponse(
@@ -235,6 +237,7 @@ def draw(request):
         return JsonResponse(
             {
                 "id": result.pk,
+                "capsule_type": result.capsule_type,
                 "name": result.creature.name,
                 "description": result.creature.description,
                 "rarity": result.creature.rarity,
@@ -346,11 +349,21 @@ def collection(request, player_id=None):
     if rarity not in {r for r, _, _ in RARITIES}:
         rarity = ""
     owned = {item.creature_id: item for item in owner.collection.all()}
+    from .market import QUICK_SALE_PRICES, duplicate_cards
+
+    available = (
+        {card.creature_id: card.available for card in duplicate_cards(owner)}
+        if not read_only
+        else {}
+    )
     creatures = sorted(Creature.objects.all(), key=lambda c: (RARITY_ORDER[c.rarity], c.number))
     progress_steps = [creature.pk in owned for creature in creatures]
     for creature in creatures:
         item = owned.get(creature.pk)
         creature.owned_count = item.count if item else 0
+        creature.sell_available = available.get(creature.pk, 0)
+        creature.sell_price = QUICK_SALE_PRICES[creature.rarity]
+        creature.sell_request_id = uuid.uuid4()
         creature.appearance = item.appearance if item else "natural"
         creature.appearances = unlocked_options(APPEARANCES, creature.owned_count)
     if rarity in dict((r, label) for r, label, _ in RARITIES):
@@ -622,3 +635,9 @@ def metrics(request):
             "rarity_counts": Draw.objects.values("creature__rarity").annotate(total=Count("id")),
         },
     )
+
+
+def release_notes(request):
+    from .releases import load_releases
+
+    return render(request, "game/releases.html", {"releases": load_releases()})

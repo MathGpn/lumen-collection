@@ -4,3 +4,5 @@
 .sound-volume{display:flex;align-items:center;gap:8px}
 .sound-volume input{width:85px;min-height:36px;margin:0;accent-color:var(--green)}
 @media(max-width:600px){.audio-bar{padding-left:20px;padding-right:20px}}
+
+@media(max-width:600px){.audio-bar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;justify-content:stretch}.sound-volume{min-width:0;justify-content:flex-end}.sound-volume input{width:100%;max-width:110px;min-width:0}}

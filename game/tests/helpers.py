@@ -26,3 +26,9 @@ def seed_catalog():
                 "number": number,
             },
         )
+
+
+def grant_market_daily(user):
+    from game.services import grant_market_daily as grant
+
+    return grant(user)

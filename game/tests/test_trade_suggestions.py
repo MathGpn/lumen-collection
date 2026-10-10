@@ -72,7 +72,9 @@ class TradeSuggestionTests(TestCase):
                     elif kind == "auction":
                         reservation = market.create_auction(owner, creature.pk, 3)
                     else:
-                        reservation = market.create_sale(owner, creature.pk, 3, uuid.uuid4())
+                        reservation = FixedSale.objects.create(
+                            seller=owner, creature=creature, price=3
+                        )
                     self.assertEqual(TradeForm(self.user, self.partner).suggestions, [])
                     reservation.delete()
 
@@ -83,7 +85,7 @@ class TradeSuggestionTests(TestCase):
         OwnedCreature.objects.create(user=self.user, creature=self.rare, count=1)
         self.assertEqual(TradeForm(self.user, self.partner).suggestions, [])
         self.client.force_login(self.user)
-        response = self.client.get(reverse("marketplace"), {"player": self.partner.pk})
+        response = self.client.get(reverse("trades"), {"player": self.partner.pk})
         self.assertContains(response, "Aucun échange de doublons disponibles")
         self.assertContains(response, 'id="trade-form"')
 
@@ -91,7 +93,7 @@ class TradeSuggestionTests(TestCase):
         OwnedCreature.objects.create(user=self.partner, creature=self.other_common, count=2)
         self.client.force_login(self.user)
         response = self.client.get(
-            reverse("marketplace"),
+            reverse("trades"),
             {"player": self.partner.pk, "offered": self.common.pk, "wanted": self.rare.pk},
         )
         self.assertContains(response, "Des échanges qui complètent vos collections")
@@ -125,6 +127,6 @@ class TradeSuggestionTests(TestCase):
         self.partner.save(update_fields=["email_verified"])
         for player in (self.user.pk, self.partner.pk, "invalid"):
             with self.subTest(player=player):
-                response = self.client.get(reverse("marketplace"), {"player": player})
+                response = self.client.get(reverse("trades"), {"player": player})
                 self.assertEqual(response.context["trade_suggestions"], [])
                 self.assertNotContains(response, 'id="trade-form"')

@@ -21,10 +21,10 @@ from game.models import (
     User,
     Wallet,
 )
-from game.services import GameError, grant_market_daily
+from game.services import GameError
 from game.social import record_social
 
-from .helpers import PASSWORD, make_user, seed_catalog
+from .helpers import PASSWORD, grant_market_daily, make_user, seed_catalog
 
 
 class CommunityTests(TestCase):
@@ -143,46 +143,14 @@ class CommunityTests(TestCase):
         self.assertFalse(Notification.objects.exists())
         self.assert_ledger()
 
-    def test_free_sale_reserves_duplicate_across_market_and_replay_is_safe(self):
-        token = uuid.uuid4()
-        sale = market.create_sale(self.seller, self.creature.pk, 6, token)
-        self.assertEqual(market.create_sale(self.seller, self.creature.pk, 6, token).pk, sale.pk)
-        self.assertEqual(market.available_duplicates(self.seller.pk, self.creature.pk), 0)
-        self.assertFalse(market.duplicate_cards(self.seller))
+    def test_free_sales_are_disabled_and_legacy_reservations_can_be_cancelled(self):
         with self.assertRaises(GameError):
-            market.create_auction(self.seller, self.creature.pk, 3)
+            market.create_sale(self.seller, self.creature.pk, 6, uuid.uuid4())
+        sale = FixedSale.objects.create(seller=self.seller, creature=self.creature, price=6)
         with self.assertRaises(GameError):
-            market.create_trade(self.seller, self.buyer.pk, self.creature.pk, self.wanted.pk)
-        self.assertTrue(market.buy_sale(self.buyer, sale.pk))
-        self.assertFalse(market.buy_sale(self.buyer, sale.pk))
-        with self.assertRaises(GameError):
-            market.buy_sale(self.third, sale.pk)
-        self.assertEqual(Wallet.objects.get(user=self.buyer).market_balance, 4)
-        self.assertEqual(Wallet.objects.get(user=self.seller).market_balance, 16)
-        self.assert_ledger()
-
-    def test_free_sale_cancel_permissions_and_account_retirement(self):
-        sale = market.create_sale(self.seller, self.creature.pk, 6, uuid.uuid4())
-        for user in [self.buyer, self.third]:
-            with self.assertRaises(GameError):
-                market.cancel_sale(user, sale.pk)
-        with self.assertRaises(GameError):
-            market.buy_sale(self.seller, sale.pk)
+            market.buy_sale(self.buyer, sale.pk)
         self.assertTrue(market.cancel_sale(self.seller, sale.pk))
         self.assertEqual(market.available_duplicates(self.seller.pk, self.creature.pk), 1)
-        sale = market.create_sale(self.seller, self.creature.pk, 6, uuid.uuid4())
-        market.retire_market_user(self.seller.pk)
-        self.assertEqual(FixedSale.objects.get(pk=sale.pk).status, "cancelled")
-
-    def test_free_sale_failed_transfer_rolls_back(self):
-        sale = market.create_sale(self.seller, self.creature.pk, 6, uuid.uuid4())
-        with (
-            patch("game.market.add_copy", side_effect=RuntimeError),
-            self.assertRaises(RuntimeError),
-        ):
-            market.buy_sale(self.buyer, sale.pk)
-        self.assertEqual(FixedSale.objects.get(pk=sale.pk).status, "active")
-        self.assertFalse(Notification.objects.exists())
         self.assert_ledger()
 
     def test_encouragement_message_length_idempotency_and_escaping(self):
@@ -265,13 +233,13 @@ class CommunityTests(TestCase):
     def test_new_market_forms_render_and_post_actions_require_csrf(self):
         auction = market.create_auction(self.seller, self.creature.pk, 3, buy_now_price=8)
         self.client.force_login(self.buyer)
-        response = self.client.get(reverse("marketplace"))
+        response = self.client.get(reverse("auctions"))
         self.assertContains(response, "Acheter immédiatement · 8 crédits")
-        self.assertContains(response, "Les ventes libres")
+        self.assertNotContains(response, "Les ventes libres")
         self.assertContains(response, self.seller.nickname)
         self.assertNotContains(response, self.seller.email)
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.buyer)
-        for url in [reverse("auction_buy_now", args=[auction.pk]), reverse("sale_create")]:
+        for url in [reverse("auction_buy_now", args=[auction.pk])]:
             self.assertEqual(client.get(url).status_code, 405)
             self.assertEqual(client.post(url).status_code, 403)

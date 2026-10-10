@@ -8,7 +8,7 @@ const source = readFileSync(join(__dirname, "../../static/game/app.js"), "utf8")
 const requestId = "00000000-0000-4000-8000-000000000001";
 
 // Exercise real submit handlers, including reloads and lost server responses.
-function page({ balance = 1, verified = true, pending = null, fetch, hadResult = true, audio }) {
+function page({ balance = 1, verified = true, pending = null, pendingType = null, capsules = null, capsuleType = "classic", fetch, hadResult = true, audio }) {
   const elements = new Map();
   const element = (id) => {
     if (!elements.has(id)) elements.set(id, {
@@ -20,16 +20,23 @@ function page({ balance = 1, verified = true, pending = null, fetch, hadResult =
   const form = element("draw-form");
   form.dataset = { user: "1", emailVerified: String(verified) };
   form.elements = { request_id: { value: requestId } };
+  let changeCapsule;
+  if (capsules) form.elements.capsule_type = {
+    value: capsuleType,
+    options: Object.entries(capsules).map(([value, count]) => ({ value, textContent: value + " · " + count, dataset: { count: String(count) } })),
+    addEventListener: (_, handler) => { changeCapsule = handler; },
+  };
   form.action = "/tirage/";
   let submit;
   form.addEventListener = (_, handler) => { submit = handler; };
   element("draw-result").hidden = !hadResult;
   element("[data-balance]").textContent = String(balance);
   const storage = new Map(pending ? [["lumen.pending.1", pending]] : []);
+  if (pendingType) storage.set("lumen.pending.1.type", pendingType);
   runInNewContext(source, {
     document: {
       getElementById: element, querySelector: element,
-      querySelectorAll: (selector) => [element(selector)],
+      querySelectorAll: (selector) => selector === "[data-capsule-odds]" ? [] : [element(selector)],
     },
     window: { fetch, crypto: { randomUUID() {} }, matchMedia: () => ({ matches: true }), LumenAudio: audio },
     fetch, AbortController, URLSearchParams,
@@ -41,7 +48,7 @@ function page({ balance = 1, verified = true, pending = null, fetch, hadResult =
     },
     setTimeout, clearTimeout,
   });
-  return { element, form, storage, submit: () => submit({ preventDefault() {} }) };
+  return { element, form, storage, select: (type) => { form.elements.capsule_type.value = type; changeCapsule(); }, submit: () => submit({ preventDefault() {} }) };
 }
 
 function response(data, status = 200) {
@@ -140,4 +147,37 @@ test("an audio failure cannot turn a successful draw into a retry", async () => 
   assert.equal(ui.element("result-name").textContent, "Mousse");
   assert.equal(ui.element("draw-error").hidden, true);
   assert.equal(ui.storage.size, 0);
+});
+
+
+test("premium inventory enables a draw with zero shards and follows server quantities", async () => {
+  let submittedType;
+  const ui = page({ balance: 0, capsules: { classic: 0, rare: 1 }, fetch: async (_, options) => {
+    submittedType = options.body.get("capsule_type");
+    return response({ balance: 0, capsule_inventory: { rare: 0 }, email_verified: true, daily_available: false,
+      draw_message: "Demain.", name: "Mousse", image: "/mousse.svg", rarity: "common", rarity_label: "Commun",
+      new: true, description: "Un esprit.", discovered: 1, total_draws: 1,
+      next_request_id: "00000000-0000-4000-8000-000000000002" });
+  } });
+  assert.equal(ui.element("draw-button").disabled, true);
+  ui.select("rare");
+  assert.equal(ui.element("draw-button").disabled, false);
+  await ui.submit();
+  assert.equal(submittedType, "rare");
+  assert.equal(ui.element("draw-button").disabled, true);
+  assert.equal(ui.form.elements.capsule_type.disabled, false);
+});
+
+test("lost premium response restores the capsule type and UUID on reload", async () => {
+  const offline = page({ balance: 0, capsules: { classic: 0, rare: 1 }, capsuleType: "rare", fetch: async () => { throw new Error("offline"); } });
+  await offline.submit();
+  assert.equal(offline.storage.get("lumen.pending.1.type"), "rare");
+  assert.equal(offline.form.elements.capsule_type.disabled, true);
+  let submitted;
+  const restored = page({ balance: 0, capsules: { classic: 0, rare: 0 }, pending: requestId, pendingType: "rare", fetch: async (_, options) => { submitted = options.body; throw new Error("offline"); } });
+  assert.equal(restored.form.elements.capsule_type.value, "rare");
+  assert.equal(restored.element("draw-button").disabled, false);
+  await restored.submit();
+  assert.equal(submitted.get("request_id"), requestId);
+  assert.equal(submitted.get("capsule_type"), "rare");
 });

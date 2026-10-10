@@ -1,0 +1,3 @@
+{% extends 'base.html' %}
+{% block title %}Nouveautés · Lumen{% endblock %}
+{% block content %}<div class="page-heading"><div><div class="eyebrow">L'ARCHIPEL GRANDIT</div><h1>Les nouveautés.</h1><p>Les nouvelles rencontres et améliorations, version après version.</p></div></div><div class="release-list">{% for release in releases %}<article class="reading-panel"><div class="eyebrow">VERSION {{ release.version }} · {{ release.date }}</div>{% if release.new %}<h2>Nouveautés</h2><ul>{% for item in release.new %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}{% if release.fixes %}<h2>Améliorations et corrections</h2><ul>{% for item in release.fixes %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}</article>{% endfor %}</div>{% endblock %}

@@ -14,7 +14,7 @@ def test_sound_controls_and_real_capsule_playback(
     toggle = page.get_by_role("button", name="Couper les effets sonores", exact=True)
     expect(toggle).to_be_visible()
     expect(toggle).to_have_attribute("aria-pressed", "true")
-    assert page.evaluate("window.Howler._howls.length") == 0
+    assert page.evaluate("window.Howler._howls.filter(h => h._sprite.opening).length") == 0
     page.evaluate(
         """() => {
             window.playedSprites = [];
@@ -33,11 +33,11 @@ def test_sound_controls_and_real_capsule_playback(
 
     slider = page.get_by_role("slider", name="Volume", exact=True)
     slider.fill("25")
-    assert page.evaluate("window.Howler._howls[0].volume()") == 0.25
+    assert page.evaluate("window.Howler._howls.find(h => h._sprite.opening).volume()") == 0.25
     page.reload()
     expect(page.get_by_role("button", name="Couper les effets sonores")).to_be_visible()
     expect(slider).to_have_value("25")
-    assert page.evaluate("window.Howler._howls.length") == 0
+    assert page.evaluate("window.Howler._howls.filter(h => h._sprite.opening).length") == 0
     page.get_by_role("button", name="Couper les effets sonores").click()
     page.reload()
     expect(page.get_by_role("button", name="Activer les effets sonores")).to_be_visible()

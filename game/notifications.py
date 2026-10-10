@@ -15,7 +15,10 @@ def notify(user_id, event_key, message, section):
     Notification.objects.get_or_create(
         user_id=user_id,
         event_key=event_key,
-        defaults={"message": message, "destination": reverse("marketplace") + section},
+        defaults={
+            "message": message,
+            "destination": reverse("trades" if "echange" in section else "auctions") + section,
+        },
     )
 
 

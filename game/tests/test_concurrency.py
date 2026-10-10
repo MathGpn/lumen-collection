@@ -10,8 +10,12 @@ from django.test import TransactionTestCase
 from game import market
 from game.gameplay import claim_objective, save_refuge
 from game.models import (
+    CapsuleInventory,
+    CapsulePurchase,
     Creature,
     CreditMovement,
+    DailyOffer,
+    DailyReward,
     Discovery,
     DiscoveryReaction,
     Draw,
@@ -24,14 +28,14 @@ from game.reactions import record_reaction
 from game.services import (
     DAILY_CHALLENGES,
     GameError,
+    buy_capsule,
     claim_daily,
     claim_daily_challenge,
     claim_market_mission,
-    grant_market_daily,
     perform_draw,
 )
 
-from .helpers import make_user, seed_catalog
+from .helpers import grant_market_daily, make_user, seed_catalog
 
 
 @skipUnless(connection.vendor == "postgresql", "Concurrency requires real PostgreSQL row locks")
@@ -176,7 +180,7 @@ class PostgresConcurrencyTests(TransactionTestCase):
 
     def test_concurrent_shop_purchases_charge_once(self):
         grant_market_daily(self.user)
-        offer = market.daily_offer()
+        offer = market.daily_offers()[0]
         offer.price = 3
         offer.save()
         results = self.concurrently(lambda: market.buy_daily_offer(self.user, offer.pk), workers=4)
@@ -209,25 +213,59 @@ class PostgresConcurrencyTests(TransactionTestCase):
         self.assertEqual(Wallet.objects.get(user=self.user).market_balance, 8)
         self.assertEqual(OwnedCreature.objects.get(user=buyer, creature=creature).count, 1)
 
-    def test_concurrent_fixed_sale_purchases_transfer_once(self):
-        buyer = make_user("parallel-fixed-sale@example.invalid")
-        grant_market_daily(buyer)
-        creature = Creature.objects.get(slug="mousse")
-        OwnedCreature.objects.create(user=self.user, creature=creature, count=2)
-        sale = market.create_sale(self.user, creature.pk, 8, uuid.uuid4())
-        results = self.concurrently(lambda: market.buy_sale(buyer, sale.pk), workers=4)
-        self.assertEqual(sum(bool(result) for result in results), 1)
-        self.assertEqual(Wallet.objects.get(user=buyer).market_balance, 2)
-        self.assertEqual(Wallet.objects.get(user=self.user).market_balance, 8)
-        self.assertEqual(OwnedCreature.objects.get(user=buyer, creature=creature).count, 1)
+    def test_concurrent_capsule_purchase_same_id_charges_once(self):
+        Wallet.objects.filter(user=self.user).update(market_balance=20)
+        key = uuid.uuid4()
+        results = self.concurrently(lambda: buy_capsule(self.user, "rare", key), workers=4)
+        self.assertEqual(sum(result[1] for result in results), 1)
+        self.assertEqual(CapsulePurchase.objects.count(), 1)
+        self.assertEqual(CapsuleInventory.objects.get(user=self.user).quantity, 1)
+        self.assertEqual(Wallet.objects.get(user=self.user).market_balance, 0)
 
-    def test_concurrent_fixed_sales_reserve_only_one_duplicate(self):
-        creature = Creature.objects.get(slug="mousse")
-        OwnedCreature.objects.create(user=self.user, creature=creature, count=2)
-        results = self.concurrently(
-            lambda: market.create_sale(self.user, creature.pk, 8, uuid.uuid4()), workers=4
-        )
+    def test_concurrent_capsule_purchases_cannot_overspend(self):
+        Wallet.objects.filter(user=self.user).update(market_balance=20)
+        results = self.concurrently(lambda: buy_capsule(self.user, "rare", uuid.uuid4()))
         self.assertEqual(sum(result is not None for result in results), 1)
+        self.assertEqual(CapsuleInventory.objects.get(user=self.user).quantity, 1)
+
+    def test_concurrent_premium_draws_cannot_consume_one_capsule_twice(self):
+        CapsuleInventory.objects.create(user=self.user, capsule_type="rare", quantity=1)
+        results = self.concurrently(lambda: perform_draw(self.user, uuid.uuid4(), "rare"))
+        self.assertEqual(sum(result is not None for result in results), 1)
+        self.assertEqual(Draw.objects.count(), 1)
+        self.assertEqual(CapsuleInventory.objects.get(user=self.user).quantity, 0)
+        self.assertEqual(Wallet.objects.get(user=self.user).balance, 10)
+
+    def test_concurrent_premium_draw_retries_return_same_result(self):
+        CapsuleInventory.objects.create(user=self.user, capsule_type="rare", quantity=1)
+        key = uuid.uuid4()
+        results = self.concurrently(lambda: perform_draw(self.user, key, "rare"), workers=4)
+        self.assertEqual(len({result[0].pk for result in results}), 1)
+        self.assertEqual(Draw.objects.count(), 1)
+
+    def test_concurrent_daily_capsule_rewards_grant_once(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from game.services import grant_market_daily as grant
+
+        DailyReward.objects.create(
+            user=self.user,
+            day=timezone.localdate() - timedelta(days=1),
+            cycle_day=2,
+            kind="credits",
+            amount=15,
+        )
+        results = self.concurrently(lambda: grant(self.user), workers=4)
+        self.assertEqual(sum(results), 1)
+        self.assertEqual(DailyReward.objects.count(), 2)
+        self.assertEqual(CapsuleInventory.objects.get(user=self.user).quantity, 1)
+
+    def test_concurrent_daily_shop_generation_is_shared(self):
+        results = self.concurrently(market.daily_offers, workers=4)
+        self.assertEqual(len({tuple(o.pk for o in result) for result in results}), 1)
+        self.assertEqual(DailyOffer.objects.count(), 6)
 
     def test_concurrent_reaction_retries_record_only_one_choice(self):
         author = make_user("parallel-reaction-author@example.invalid")
@@ -240,3 +278,60 @@ class PostgresConcurrencyTests(TransactionTestCase):
         self.assertEqual(len({result.pk for result in results}), 1)
         self.assertEqual(DiscoveryReaction.objects.filter(user=self.user).count(), 1)
         self.assertEqual(DiscoveryReaction.objects.get(user=self.user).kind, "bravo")
+
+    def test_weekly_concurrent_openings_only_grant_five(self):
+        from game.rewards import open_weekly
+
+        results = self.concurrently(lambda: open_weekly(self.user, uuid.uuid4()), workers=4)
+        self.assertEqual(len({result.pk for result in results}), 1)
+        self.assertEqual(Draw.objects.count(), 5)
+        self.assertEqual(Wallet.objects.get(user=self.user).balance, 10)
+
+    def test_quick_sale_retries_credit_once(self):
+        from game.models import QuickSale
+
+        creature = Creature.objects.get(slug="mousse")
+        OwnedCreature.objects.create(user=self.user, creature=creature, count=3)
+        key = uuid.uuid4()
+        results = self.concurrently(
+            lambda: market.quick_sell(self.user, creature.pk, 2, key), workers=4
+        )
+        self.assertEqual(len({result.pk for result in results}), 1)
+        self.assertEqual(QuickSale.objects.count(), 1)
+        self.assertEqual(OwnedCreature.objects.get(user=self.user, creature=creature).count, 1)
+        self.assertEqual(Wallet.objects.get(user=self.user).market_balance, 2)
+
+    def test_quick_sale_distinct_requests_preserve_last_copy(self):
+        creature = Creature.objects.get(slug="mousse")
+        OwnedCreature.objects.create(user=self.user, creature=creature, count=2)
+        results = self.concurrently(
+            lambda: market.quick_sell(self.user, creature.pk, 1, uuid.uuid4())
+        )
+        self.assertEqual(sum(result is not None for result in results), 1)
+        self.assertEqual(OwnedCreature.objects.get(user=self.user, creature=creature).count, 1)
+
+    def test_pity_concurrent_classics_advance_once_per_draw(self):
+        from game.models import ClassicPity
+
+        creature = Creature.objects.get(slug="mousse")
+        ClassicPity.objects.create(user=self.user, misses=28)
+        with patch("game.services.choose_creature", return_value=creature):
+            self.concurrently(lambda: perform_draw(self.user, uuid.uuid4()))
+        self.assertEqual(
+            Draw.objects.filter(creature__rarity__in=["epic", "legendary", "superlegend"]).count(),
+            1,
+        )
+        self.assertEqual(ClassicPity.objects.get(user=self.user).misses, 0)
+
+    def test_quick_sale_competing_with_auction_reserves_once(self):
+        creature = Creature.objects.get(slug="mousse")
+        OwnedCreature.objects.create(user=self.user, creature=creature, count=2)
+        operations = iter(
+            [
+                lambda: market.quick_sell(self.user, creature.pk, 1, uuid.uuid4()),
+                lambda: market.create_auction(self.user, creature.pk, 2),
+            ]
+        )
+        results = self.concurrently(lambda: next(operations)())
+        self.assertEqual(sum(result is not None for result in results), 1)
+        self.assertEqual(market.available_duplicates(self.user.pk, creature.pk), 0)

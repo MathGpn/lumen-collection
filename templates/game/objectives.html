@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% load static %}
 {% block title %}Mes objectifs · Lumen{% endblock %}
 {% block content %}
-<div class="page-heading"><div><div class="eyebrow">CHAQUE PAS COMPTE</div><h1>Des rencontres qui t'attendent.</h1><p>Explore à ton rythme : ces trois récompenses sont garanties, en plus des capsules.</p></div><a class="button" href="{% url 'play' %}">Continuer l'exploration ↗</a></div>
+<div class="page-heading"><div><div class="eyebrow">CHAQUE PAS COMPTE</div><h1>Des rencontres qui t'attendent.</h1><p>Explore à ton rythme : ces {{ objectives|length }} récompenses sont garanties, en plus des capsules.</p></div><a class="button" href="{% url 'play' %}">Continuer l'exploration ↗</a></div>
 <div class="objective-grid">
   {% for objective in objectives %}
   <article class="objective-card {% if objective.claimed %}is-claimed{% elif objective.ready %}is-ready{% endif %}">

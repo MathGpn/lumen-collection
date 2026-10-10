@@ -37,5 +37,5 @@ def login_player(page, live_server, player):
 @pytest.fixture
 def fixed_draw(monkeypatch, transactional_db):
     creature = Creature.objects.get(slug="mousse")
-    monkeypatch.setattr("game.services.choose_creature", lambda: creature)
+    monkeypatch.setattr("game.services.choose_creature", lambda capsule_type="classic": creature)
     return creature

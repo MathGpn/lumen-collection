@@ -15,7 +15,13 @@
   <link rel="stylesheet" href="{% static 'game/market.css' %}">
   <script src="{% static 'vendor/howler/howler.core.min.js' %}" defer></script>
   <script src="{% static 'game/audio.js' %}" defer></script>
+  <script src="{% static 'game/music.js' %}" defer></script>
+  <script src="{% static 'game/opening.js' %}" defer></script>
   <script src="{% static 'game/app.js' %}" defer></script>
+  <script src="{% static 'game/weekly.js' %}" defer></script>
+  <script src="{% static 'game/collection.js' %}" defer></script>
+  <script src="{% static 'game/auctions.js' %}" defer></script>
+  <script src="{% static 'game/daily_reward.js' %}" defer></script>
   {% if user.is_authenticated %}<script src="{% static 'game/echoes.js' %}" defer></script><script src="{% static 'game/notifications.js' %}" defer></script>{% endif %}
 </head>
 <body>
@@ -30,7 +36,7 @@
       <a href="{% url 'refuge' %}" {% if request.resolver_match.url_name == 'refuge' %}aria-current="page"{% endif %}>Refuge</a>
       <a href="{% url 'leaderboard' %}" {% if request.resolver_match.url_name == 'leaderboard' %}aria-current="page"{% endif %}>Classement</a>
       <a href="{% url 'echoes' %}" {% if request.resolver_match.url_name == 'echoes' %}aria-current="page"{% endif %}>Échos</a>
-      <a href="{% url 'marketplace' %}" {% if request.resolver_match.url_name == 'marketplace' %}aria-current="page"{% endif %}>Marché</a>
+      <a href="{% url 'marketplace' %}" {% if request.resolver_match.url_name == 'marketplace' or request.resolver_match.url_name == 'auctions' or request.resolver_match.url_name == 'trades' %}aria-current="page"{% endif %}>Marché</a>
       <a href="{% url 'rules' %}" {% if request.resolver_match.url_name == 'rules' %}aria-current="page"{% endif %}>Le jeu</a>
     </nav>
     <div class="nav-account">
@@ -45,9 +51,11 @@
     {% endif %}
     </div>
   </div>
-  <div class="audio-bar" id="audio-controls" data-audio-src="{% static 'game/audio/effects.wav' %}" hidden>
+  <div class="audio-bar" id="audio-controls" data-music-src="{% static 'game/audio/ambience.wav' %}" data-audio-src="{% static 'game/audio/effects.wav' %}" hidden>
     <button type="button" class="sound-toggle" id="sound-toggle" aria-pressed="true" aria-label="Couper les effets sonores">Son activé</button>
     <label class="sound-volume" for="sound-volume">Volume <input id="sound-volume" type="range" min="0" max="100" step="5" value="40" aria-valuetext="40 %"></label>
+    <button type="button" class="sound-toggle" id="music-toggle" aria-pressed="true">Musique activée</button>
+    <label class="sound-volume" for="music-volume">Musique <input id="music-volume" type="range" min="0" max="100" step="5" value="15" aria-valuetext="15 %"></label>
   </div>
 </header>
 <main id="main" class="page-shell">
@@ -56,8 +64,9 @@
   {% if user.is_authenticated and not user.email_verified %}
   <div class="verification-notice"><div><strong>Ta première aventure t'attend.</strong><br>Vérifie ton adresse email pour débloquer les tirages et ton bonus quotidien.</div><form method="post" action="{% url 'resend_verification' %}">{% csrf_token %}<button class="button secondary small">Renvoyer l'email</button></form></div>
   {% endif %}
+  {% if pending_daily_reward %}{% include 'game/daily_reward.html' %}{% endif %}
   {% block content %}{% endblock %}
 </main>
-<footer class="site-footer"><div class="footer-shell"><span><span class="footer-star">✦</span> Lumen · Un monde à collectionner</span><nav aria-label="Informations"><a href="{% url 'rules' %}">Règles & probabilités</a><a href="{% url 'privacy' %}">Confidentialité</a>{% if user.is_staff %}<a href="{% url 'metrics' %}">Suivi</a>{% endif %}</nav><span class="footer-note">Créatures virtuelles · Aucun gain d'argent</span></div></footer>
+<footer class="site-footer"><div class="footer-shell"><span><span class="footer-star">✦</span> Lumen · Un monde à collectionner</span><nav aria-label="Informations"><a href="{% url 'release_notes' %}">Nouveautés</a><a href="{% url 'rules' %}">Règles & probabilités</a><a href="{% url 'privacy' %}">Confidentialité</a>{% if user.is_staff %}<a href="{% url 'metrics' %}">Suivi</a>{% endif %}</nav><span class="footer-note">Créatures virtuelles · Aucun gain d'argent</span></div></footer>
 </body>
 </html>

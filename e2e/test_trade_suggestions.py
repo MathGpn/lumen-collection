@@ -17,7 +17,7 @@ def test_suggestion_selection_and_proposal(page, live_server, login_player, widt
     for creature in (other_common, rare):
         OwnedCreature.objects.create(user=partner, creature=creature, count=2)
     page.set_viewport_size({"width": width, "height": 850})
-    page.goto(f"{live_server.url}/marche/?player={partner.pk}#echanges")
+    page.goto(f"{live_server.url}/echanges/?player={partner.pk}#echanges")
     cards = page.locator(".trade-suggestion")
     expect(cards).to_have_count(2)
     expect(cards.first).to_contain_text(other_common.name)
@@ -36,7 +36,7 @@ def test_suggestion_selection_and_proposal(page, live_server, login_player, widt
     trade = TradeOffer.objects.get()
     assert (trade.creator_id, trade.recipient_id) == (login_player.pk, partner.pk)
     assert (trade.offered_id, trade.wanted_id, trade.status) == (common.pk, rare.pk, "pending")
-    page.goto(f"{live_server.url}/marche/?player={partner.pk}#echanges")
+    page.goto(f"{live_server.url}/echanges/?player={partner.pk}#echanges")
     expect(page.locator(".trade-suggestion")).to_have_count(0)
     expect(page.locator(".trade-suggestions")).to_contain_text(
         "Aucun échange de doublons disponibles"
