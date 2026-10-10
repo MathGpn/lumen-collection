@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Recharger mes crédits · Lumen{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">UN PEU PLUS D’AVENTURE</div><h1>Recharger mes crédits.</h1><p>Des crédits pour les Lumens du marché, les capsules et les enchères.</p></div><a class="button secondary" href="{% url 'marketplace' %}">Retour au Marché ↗</a></div>
+<aside class="form-panel market-section" aria-label="Paiements de test"><strong>Paiement de test — aucun débit réel</strong><p>Les prix sont fictifs. Utilise uniquement une carte de test Stripe. Les crédits reçus sont utilisables dans cette version du jeu.</p></aside>
+<p><strong>{{ market_balance }} crédits disponibles</strong> · Les éclats pour les capsules classiques sont une monnaie distincte.</p>
+{% if not email_verified %}<p class="verification-notice">Vérifie ton adresse email pour acheter un pack de test.</p>{% endif %}
+<section class="auction-grid market-section" aria-label="Packs de crédits">
+{% for offer in offers %}<article class="auction-card"><div class="mini-label">PACK DE CRÉDITS</div><h2>{{ offer.credits }} crédits</h2><strong class="auction-price">{{ offer.price_euros|floatformat:2 }} €</strong><p>Ajoutés à ton portefeuille après confirmation du paiement de test.</p><form method="post" action="{% url 'payment_checkout' %}">{% csrf_token %}<input type="hidden" name="offer_code" value="{{ offer.code }}"><input type="hidden" name="request_id" value="{{ purchase_request_id }}"><button class="button full" {% if not email_verified %}disabled{% endif %}>Choisir {{ offer.credits }} crédits</button></form></article>{% endfor %}
+</section>
+<section class="market-section"><div class="section-heading"><div><h2>Mes achats de test.</h2><p>Le suivi de tes recharges, même si tu fermes la page de paiement.</p></div></div><div class="auction-grid">
+{% for purchase in history %}<article class="form-panel"><h3>{{ purchase.credits }} crédits · {{ purchase.price_euros|floatformat:2 }} €</h3><p>{{ purchase.created_at|date:'d/m/Y H:i' }} · {{ purchase.get_status_display }}</p>{% if purchase.refunded_amount_cents %}<p>Remboursement signalé ; crédits inchangés.</p>{% endif %}<a class="text-link" href="{% url 'payment_result' purchase.pk %}">Consulter cet achat ↗</a></article>{% empty %}<p>Aucun achat de test pour le moment.</p>{% endfor %}
+</div>{% if history.has_previous %}<a class="text-link" href="?page={{ history.previous_page_number }}">Plus récents</a>{% endif %}{% if history.has_next %}<a class="text-link" href="?page={{ history.next_page_number }}">Plus anciens</a>{% endif %}</section>
+{% endblock %}

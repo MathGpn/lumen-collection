@@ -335,3 +335,62 @@ class PostgresConcurrencyTests(TransactionTestCase):
         results = self.concurrently(lambda: next(operations)())
         self.assertEqual(sum(result is not None for result in results), 1)
         self.assertEqual(market.available_duplicates(self.user.pk, creature.pk), 0)
+
+    def test_stripe_webhooks_and_return_credit_once(self):
+        from game import payments
+        from game.models import PaymentPurchase, StripeWebhookEvent
+        from game.tests.test_payments import event_for, paid_session
+
+        purchase = PaymentPurchase.objects.create(
+            user=self.user,
+            request_id=uuid.uuid4(),
+            offer_code="credits_100",
+            credits=100,
+            amount_cents=199,
+        )
+        session = paid_session(purchase)
+        with patch("game.payments.stripe_client") as client:
+            client.return_value.v1.checkout.sessions.retrieve.return_value = session
+            events = [event_for({"id": session["id"]}) for _ in range(4)]
+            counter = iter(events)
+            self.concurrently(lambda: payments.process_event(next(counter)), workers=4)
+        self.concurrently(lambda: payments.apply_session(purchase.pk, session), workers=4)
+        self.assertEqual(Wallet.objects.get(user=self.user).market_balance, 100)
+        self.assertEqual(CreditMovement.objects.filter(kind="purchase").count(), 1)
+        self.assertEqual(StripeWebhookEvent.objects.count(), 4)
+
+    def test_stripe_credit_and_capsule_purchase_preserve_balance(self):
+        from django.core.management import call_command
+
+        from game import payments
+        from game.models import PaymentPurchase
+        from game.tests.test_payments import paid_session
+
+        from .helpers import grant_market_daily
+
+        grant_market_daily(self.user)
+        CreditMovement.objects.create(
+            wallet=self.user.wallet, currency="market", kind="sale", amount=20, reference="setup"
+        )
+        Wallet.objects.filter(user=self.user).update(market_balance=30)
+        purchase = PaymentPurchase.objects.create(
+            user=self.user,
+            request_id=uuid.uuid4(),
+            offer_code="credits_100",
+            credits=100,
+            amount_cents=199,
+        )
+        session = paid_session(purchase)
+        request_id = uuid.uuid4()
+        operations = iter(
+            [
+                lambda: payments.apply_session(purchase.pk, session),
+                lambda: buy_capsule(self.user, "rare", request_id),
+            ]
+        )
+        self.concurrently(lambda: next(operations)())
+        self.assertEqual(Wallet.objects.get(user=self.user).market_balance, 110)
+        self.assertEqual(
+            CapsuleInventory.objects.get(user=self.user, capsule_type="rare").quantity, 1
+        )
+        call_command("audit_credits")

@@ -35,3 +35,11 @@ ont une valeur par défaut en base pour préserver les insertions antérieures.
 ## Version 0.3.0
 
 La migration 0015 reprend le compteur classique depuis les derniers tirages (maximum 29) et conserve les cadeaux déjà attribués. Le nouveau cycle de connexion démarre au prochain jour éligible. Prévoir une courte fenêtre de maintenance pendant migration et bascule : les anciennes instances ne connaissent pas les récompenses variables ni les garanties. Vérifier `audit_credits` après migration. Ne pas revenir à une ancienne version après utilisation des ouvertures hebdomadaires ou ventes rapides sans restaurer la sauvegarde et traiter les opérations intervenues depuis.
+
+## Version 0.3.1
+
+La migration 0016 ajoute les commandes de paiement de test, les événements
+Stripe traités et le mouvement purchase du journal. Les soldes existants sont
+conservés. La boutique reste masquée jusqu’à son activation explicite. Ne pas
+revenir à une ancienne version après attribution de crédits achetés : les
+anciennes contraintes de journal ne reconnaissent pas ces écritures.

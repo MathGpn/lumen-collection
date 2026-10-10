@@ -211,3 +211,9 @@ Les compteurs d'abus expirés sont supprimés lors des opérations et au démarr
 Render Free, Neon Free et Resend Free limitent les coûts initiaux mais imposent des quotas. Un domaine d'envoi est nécessaire pour Resend et se paie généralement à l'année. Ne pas activer de dépassement payant automatiquement ; vérifier les consommations dans les tableaux de bord.
 
 Les achats sont absents de cette version. Avant leur intégration : confirmer l'éligibilité du modèle auprès du prestataire de paiement, définir prix et conditions commerciales, gérer notifications signées, idempotence, remboursements et litiges, puis tester en environnement de paiement de test.
+
+## Stripe en mode test
+
+Les recharges sont désactivées par défaut. Consulter le [guide Stripe](STRIPE.md)
+pour préparer un Sandbox, les variables Render et le webhook du déploiement
+de la branche. Les tests ne doivent pas utiliser des cartes ou clés réelles.

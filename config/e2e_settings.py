@@ -4,6 +4,9 @@ import os
 from copy import deepcopy
 
 os.environ["DEBUG"] = "true"
+os.environ["STRIPE_TEST_PAYMENTS_ENABLED"] = "false"
+os.environ["STRIPE_SECRET_KEY"] = ""
+os.environ["STRIPE_WEBHOOK_SECRET"] = ""
 os.environ["SENTRY_DSN"] = ""
 os.environ["POSTHOG_PROJECT_API_KEY"] = ""
 os.environ["EMAIL_BACKEND"] = "django.core.mail.backends.locmem.EmailBackend"

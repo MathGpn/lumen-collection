@@ -1,10 +1,16 @@
+from django.conf import settings
+
+STRIPE_WEBHOOK_PATH = "/paiements/stripe/webhook/"
+
+
 class NicknameRequiredMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         if (
-            request.user.is_authenticated
+            request.path != STRIPE_WEBHOOK_PATH
+            and request.user.is_authenticated
             and not request.user.nickname
             and not request.path.startswith(("/compte/", "/admin/", "/static/", "/health/"))
         ):
@@ -25,6 +31,10 @@ class SecurityHeadersMiddleware:
             "script-src 'self'; font-src 'self'; connect-src 'self'; "
             "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
         )
+        if settings.STRIPE_TEST_PAYMENTS_ENABLED and getattr(
+            request.resolver_match, "url_name", None
+        ) in {"credit_shop", "payment_result", "payment_checkout"}:
+            response["Content-Security-Policy"] += " https://checkout.stripe.com"
         response["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         if request.user.is_authenticated or request.path.startswith("/compte/"):
             response["Cache-Control"] = "no-store"
@@ -38,7 +48,12 @@ class MarketDailyMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.user.is_authenticated and request.user.is_active and request.user.email_verified:
+        if (
+            request.path != STRIPE_WEBHOOK_PATH
+            and request.user.is_authenticated
+            and request.user.is_active
+            and request.user.email_verified
+        ):
             from django.utils import timezone
 
             from .models import DailyReward

@@ -7,8 +7,10 @@ from .models import (
     Draw,
     ObjectiveClaim,
     OwnedCreature,
+    PaymentPurchase,
     Refuge,
     RefugeSlot,
+    StripeWebhookEvent,
     User,
     Wallet,
 )
@@ -91,3 +93,25 @@ class RefugeAdmin(ReadOnlyAdmin):
 @admin.register(RefugeSlot)
 class RefugeSlotAdmin(ReadOnlyAdmin):
     list_display = ("refuge", "position", "companion")
+
+
+@admin.register(PaymentPurchase)
+class PaymentPurchaseAdmin(ReadOnlyAdmin):
+    list_display = (
+        "id",
+        "user",
+        "credits",
+        "price_euros",
+        "status",
+        "refunded_amount_cents",
+        "created_at",
+    )
+    list_filter = ("status", "created_at")
+    search_fields = ("id", "stripe_session_id", "stripe_payment_intent_id", "user__email")
+
+
+@admin.register(StripeWebhookEvent)
+class StripeWebhookEventAdmin(ReadOnlyAdmin):
+    list_display = ("event_id", "event_type", "purchase", "processed_at")
+    list_filter = ("event_type", "processed_at")
+    search_fields = ("event_id",)

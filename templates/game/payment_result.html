@@ -1,0 +1,20 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Mon achat de test · Lumen{% endblock %}
+{% block content %}
+<section class="form-panel centered-panel" id="payment-result" data-status="{{ purchase.status }}" data-status-url="{% url 'payment_status' purchase.pk %}">
+<div class="eyebrow">PAIEMENT DE TEST — AUCUN DÉBIT RÉEL</div>
+<h1>Mon pack de {{ purchase.credits }} crédits.</h1><p>{{ purchase.price_euros|floatformat:2 }} € · Commande du {{ purchase.created_at|date:'d/m/Y à H:i' }}</p>
+<div id="payment-message" role="status" aria-live="polite">
+{% if purchase.status == 'credited' %}<h2>Les crédits sont disponibles !</h2><p>{{ purchase.credits }} crédits ont été ajoutés à ton portefeuille.</p>
+{% elif purchase.status == 'expired' %}<h2>La session de paiement a expiré.</h2><p>Aucun crédit n’a été attribué pour cet achat.</p>
+{% elif purchase.status == 'review' %}<h2>Cet achat doit être vérifié.</h2><p>L’équipe peut consulter son état. Aucun nouvel achat n’est nécessaire pour cette commande.</p>
+{% elif cancelled_return %}<h2>Tu as quitté le paiement.</h2><p>Nous n’avons pas encore de confirmation. Tu peux reprendre cet achat tant que sa session est ouverte.</p>
+{% else %}<h2>Confirmation en attente.</h2><p>Nous vérifions le paiement de test. Les crédits seront ajoutés une seule fois après confirmation.</p>{% endif %}
+</div>
+<p><strong id="payment-balance">{{ market_balance }}</strong> crédits disponibles</p>
+{% if purchase.refunded_amount_cents %}<p>Un remboursement Stripe a été signalé. Les crédits ne sont pas retirés automatiquement pendant les tests.</p>{% endif %}
+{% if purchase.status == 'pending' %}<form id="payment-resume" method="post" action="{% url 'payment_checkout' %}" {% if not stripe_test_payments_enabled %}hidden{% endif %}>{% csrf_token %}<input type="hidden" name="offer_code" value="{{ purchase.offer_code }}"><input type="hidden" name="request_id" value="{{ purchase.request_id }}"><button class="button secondary full">Reprendre le paiement de test</button></form><p><a id="payment-check-again" class="text-link" href="{% url 'payment_result' purchase.pk %}">Vérifier à nouveau ↗</a></p>{% endif %}
+<p><a class="button full" href="{% url 'marketplace' %}">Utiliser mes crédits au Marché ↗</a></p>{% if stripe_test_payments_enabled %}<a class="text-link" href="{% url 'credit_shop' %}">Mes packs et mes achats</a>{% endif %}
+</section>
+<script src="{% static 'game/payments.js' %}" defer></script>
+{% endblock %}

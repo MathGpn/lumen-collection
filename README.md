@@ -100,6 +100,14 @@ Pour envoyer un événement synthétique : `uv run python manage.py posthog_test
 Voir les variables Render, les événements et la suppression des rapports dans le
 [guide PostHog](docs/DEPLOYMENT.md#activer-posthog).
 
+## Recharges Stripe en mode test
+
+La page **Recharger mes crédits**, accessible depuis le Marché et Mon compte,
+propose trois packs de crédits du marché via Stripe Checkout. La fonctionnalité
+est désactivée par défaut et refuse les clés de production. Les achats de test
+ajoutent des crédits utilisables dans le jeu. Voir le [guide Stripe](docs/STRIPE.md)
+pour créer le Sandbox et configurer les secrets et webhooks.
+
 ## Règles
 
 - 10 éclats à la création du compte, puis 5 éclats réclamables une fois par jour civil à Paris, sans rattrapage. Un ancien bonus de 3 éclats déjà réclamé aujourd'hui peut être complété à 5 ; les jours passés restent inchangés.

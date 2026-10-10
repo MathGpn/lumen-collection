@@ -7,6 +7,7 @@ from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 from .monitoring import configure_sentry
+from .payments import validate_stripe_settings
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -166,3 +167,8 @@ POSTHOG_ENABLED = bool(POSTHOG_PROJECT_API_KEY)
 POSTHOG_ENVIRONMENT = os.getenv("POSTHOG_ENVIRONMENT", "development" if DEBUG else "production")
 if POSTHOG_ENABLED and POSTHOG_HOST not in {"https://eu.i.posthog.com", "https://us.i.posthog.com"}:
     raise ImproperlyConfigured("POSTHOG_HOST doit être l'endpoint d'ingestion UE ou US de PostHog.")
+
+STRIPE_TEST_PAYMENTS_ENABLED = os.getenv("STRIPE_TEST_PAYMENTS_ENABLED", "false").lower() == "true"
+STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "").strip()
+STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
+validate_stripe_settings(STRIPE_TEST_PAYMENTS_ENABLED, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET)

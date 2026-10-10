@@ -9,6 +9,7 @@ from .services import game_state
 
 def game_context(request):
     context = {
+        "stripe_test_payments_enabled": settings.STRIPE_TEST_PAYMENTS_ENABLED,
         "rarities": RARITIES,
         "rarity_count": len(RARITIES),
         "capsule_cards": capsule_cards(),

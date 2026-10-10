@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.3.1",
+    "date": "2026-10-10",
+    "new": [
+      "Une page pour recharger les crédits du marché avec des paiements Stripe de test.",
+      "Un historique des recharges avec confirmation des crédits et suivi des remboursements."
+    ],
+    "fixes": [
+      "Les confirmations répétées d’un même achat n’attribuent les crédits qu’une seule fois."
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-10-10",
     "new": [

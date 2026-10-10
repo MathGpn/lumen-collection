@@ -1,9 +1,16 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import market_views, notifications, reaction_views, reward_views, views
+from . import market_views, notifications, payment_views, reaction_views, reward_views, views
 
 urlpatterns = [
+    path("credits/", payment_views.credit_shop, name="credit_shop"),
+    path("paiements/checkout/", payment_views.checkout, name="payment_checkout"),
+    path("paiements/stripe/webhook/", payment_views.stripe_webhook, name="stripe_webhook"),
+    path("paiements/<uuid:purchase_id>/", payment_views.payment_result, name="payment_result"),
+    path(
+        "paiements/<uuid:purchase_id>/statut/", payment_views.payment_status, name="payment_status"
+    ),
     path("capsules/hebdomadaire/ouvrir/", reward_views.weekly_open, name="weekly_open"),
     path("collection/<int:creature_id>/vendre/", reward_views.quick_sale, name="quick_sale"),
     path("encheres/actualites/", reward_views.auction_updates, name="auction_updates"),

@@ -29,6 +29,9 @@ services:
       ALLOWED_HOSTS: localhost,127.0.0.1
       EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
       DEFAULT_FROM_EMAIL: Lumen <bonjour@localhost>
+      STRIPE_TEST_PAYMENTS_ENABLED: ${STRIPE_TEST_PAYMENTS_ENABLED:-false}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     ports:
       - "127.0.0.1:${LUMEN_PORT:-8000}:8000"
     depends_on:

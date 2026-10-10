@@ -250,6 +250,7 @@ class CreditMovement(models.Model):
             ("refund", "Enchère remboursée"),
             ("sale", "Vente aux enchères"),
             ("transition", "Séparation des monnaies"),
+            ("purchase", "Achat Stripe (test)"),
         ],
     )
     currency = models.CharField(
@@ -284,6 +285,11 @@ class CreditMovement(models.Model):
                 fields=["wallet", "kind", "reference"],
                 condition=models.Q(kind__in=["shop", "bid", "refund", "sale"]),
                 name="market_movement_once",
+            ),
+            models.UniqueConstraint(
+                fields=["reference"],
+                condition=models.Q(kind="purchase"),
+                name="stripe_purchase_movement_once",
             ),
             models.CheckConstraint(
                 condition=(
@@ -377,6 +383,16 @@ class CreditMovement(models.Model):
                             reference="currency-split",
                         )
                         & ~models.Q(amount=0)
+                    )
+                    | (
+                        models.Q(
+                            currency="market",
+                            kind="purchase",
+                            amount__gt=0,
+                            grant_date__isnull=True,
+                            draw__isnull=True,
+                        )
+                        & ~models.Q(reference="")
                     )
                 ),
                 name="movement_valid",
@@ -682,3 +698,59 @@ class QuickSale(models.Model):
                 condition=models.Q(quantity__gte=1, unit_price__gte=1), name="quick_sale_positive"
             ),
         ]
+
+
+class PaymentPurchase(models.Model):
+    STATUSES = [
+        ("pending", "En attente"),
+        ("credited", "Crédits attribués"),
+        ("expired", "Session expirée"),
+        ("review", "À examiner"),
+    ]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="payment_purchases"
+    )
+    request_id = models.UUIDField()
+    offer_code = models.CharField(max_length=32)
+    credits = models.PositiveIntegerField()
+    amount_cents = models.PositiveIntegerField()
+    currency = models.CharField(max_length=3, default="eur")
+    status = models.CharField(max_length=12, choices=STATUSES, default="pending")
+    stripe_session_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    stripe_payment_intent_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    credited_at = models.DateTimeField(null=True, blank=True)
+    refunded_amount_cents = models.PositiveIntegerField(default=0)
+    review_reason = models.CharField(max_length=160, blank=True, default="")
+
+    @property
+    def price_euros(self):
+        from decimal import Decimal
+
+        return Decimal(self.amount_cents) / 100
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "request_id"], name="payment_request_once"),
+            models.CheckConstraint(
+                condition=models.Q(credits__gt=0, amount_cents__gt=0, currency="eur"),
+                name="payment_offer_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["pending", "credited", "expired", "review"]),
+                name="payment_status_valid",
+            ),
+        ]
+
+
+class StripeWebhookEvent(models.Model):
+    event_id = models.CharField(max_length=255, primary_key=True)
+    event_type = models.CharField(max_length=80)
+    purchase = models.ForeignKey(PaymentPurchase, null=True, blank=True, on_delete=models.SET_NULL)
+    processed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-processed_at"]
