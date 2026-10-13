@@ -9,7 +9,10 @@ durées sont définis dans `static/game/audio.js` et `tools/generate_audio.py`.
 
 ## Musique d’ambiance
 
-Boucle originale de 48 secondes, accords synthétisés sans sample externe.
+Boucle originale de 64 secondes, stéréo 24 kHz : piano doux, nappes chaudes,
+mélodie discrète et réverbération. Aucun sample externe.
 Régénérer avec `uv run python tools/generate_ambience.py`.
 La musique démarre après une interaction et ses réglages sont indépendants
-des effets. La position est reprise après navigation avec une brève coupure.
+des effets. La navigation interne conserve le document et le lecteur Howler : la musique
+continue sans coupure. Le volume et le choix de couper la musique persistent.
+Un rechargement complet ou une navigation liée au compte reprend la position.

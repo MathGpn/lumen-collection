@@ -12,5 +12,5 @@
 {% empty %}<div class="empty-state"><span aria-hidden="true">✧</span><h2>L'archipel retient son souffle.</h2><p>Les prochaines découvertes légendaires seront annoncées ici.</p></div>{% endfor %}
 </div>
 <nav class="pagination" aria-label="Pages des échos">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← Précédent</a>{% endif %}<span>Page {{ page.number }} / {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivant →</a>{% endif %}</nav>
-<script src="{% static 'game/reactions.js' %}" defer></script>
+
 {% endblock %}

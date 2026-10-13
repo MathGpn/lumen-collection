@@ -20,7 +20,7 @@
   <form method="post" action="{% url 'social_action' owner.pk 'encourage' %}">{% csrf_token %}<div class="form-field"><label for="encouragement-message">Petit message (facultatif, 160 caractères)</label><input id="encouragement-message" name="message" maxlength="160" {% if encouraged %}disabled{% endif %}></div><button class="button secondary small" {% if encouraged or not email_verified %}disabled{% endif %}>{% if encouraged %}Encouragement envoyé aujourd'hui ✓{% else %}Envoyer un encouragement ♡{% endif %}</button></form>
   <a class="button secondary small" href="{% url 'trades' %}?player={{ owner.pk }}#echanges">Échanger un doublon ⇄</a><p class="tiny">Un encouragement par joueur et par jour. Chaque visite d'un refuge différent peut compter pour le défi du jour.</p>
 </section>
-<script src="{% static 'game/social.js' %}" defer></script>
+
 {% endif %}
 {% if encouragements %}<section class="social-panel"><strong>Un peu de douceur pour ce refuge ♡</strong><div class="encouragement-list">{% for encouragement in encouragements %}<a class="text-link" href="{% url 'player_refuge' encouragement.user_id %}">{{ encouragement.user.display_name }} · {{ encouragement.day|date:'d/m' }}</a>{% if encouragement.message %}<p>{{ encouragement.message }}</p>{% endif %}{% endfor %}</div></section>{% endif %}
 {% if not read_only %}
@@ -42,6 +42,6 @@
   </aside>
 </div>
 {{ companion_options|json_script:"refuge-companions" }}
-<script src="{% static 'game/refuge.js' %}" defer></script>
+
 {% endif %}
 {% endblock %}

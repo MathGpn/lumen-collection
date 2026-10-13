@@ -11,6 +11,7 @@ def test_sound_controls_and_real_capsule_playback(
     page, live_server, login_player, fixed_draw, width
 ):
     page.set_viewport_size({"width": width, "height": 850})
+    page.locator(".audio-settings summary").click()
     toggle = page.get_by_role("button", name="Couper les effets sonores", exact=True)
     expect(toggle).to_be_visible()
     expect(toggle).to_have_attribute("aria-pressed", "true")
@@ -35,11 +36,13 @@ def test_sound_controls_and_real_capsule_playback(
     slider.fill("25")
     assert page.evaluate("window.Howler._howls.find(h => h._sprite.opening).volume()") == 0.25
     page.reload()
+    page.locator(".audio-settings summary").click()
     expect(page.get_by_role("button", name="Couper les effets sonores")).to_be_visible()
     expect(slider).to_have_value("25")
     assert page.evaluate("window.Howler._howls.filter(h => h._sprite.opening).length") == 0
     page.get_by_role("button", name="Couper les effets sonores").click()
     page.reload()
+    page.locator(".audio-settings summary").click()
     expect(page.get_by_role("button", name="Activer les effets sonores")).to_be_visible()
     assert json.loads(page.evaluate("localStorage.getItem('lumen.audio.v1')")) == {
         "enabled": False,
@@ -48,6 +51,7 @@ def test_sound_controls_and_real_capsule_playback(
 
 
 def test_unavailable_audio_does_not_block_the_game(page, login_player, fixed_draw):
+    page.locator(".audio-settings summary").click()
     page.route("**/static/game/audio/effects*.wav", lambda route: route.abort())
     page.evaluate("window.LumenAudio.play('opening')")
     expect(page.get_by_role("button", name="Effets sonores indisponibles")).to_be_disabled()
