@@ -20,10 +20,12 @@ def test_buy_now_with_notifications_and_no_free_sales(page, live_server, login_p
     page.get_by_label("Prix de départ (crédits)", exact=True).fill("3")
     page.get_by_label("Prix d'achat immédiat (crédits, facultatif)", exact=True).fill("5")
     page.get_by_role("button", name="Ouvrir mon enchère", exact=True).click()
+    expect(page.locator(".auction-card")).to_contain_text("Mousse")
     switch_player(page, buyer, live_server.url)
     page.goto(f"{live_server.url}/encheres/")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.get_by_role("button", name="Acheter immédiatement · 5 crédits", exact=True).click()
+    expect(page.locator("[data-market-balance]").first).to_have_text("5")
     assert Auction.objects.get().status == "sold"
     assert Wallet.objects.get(user=buyer).market_balance == 5
     page.locator("#notifications-link").click()

@@ -39,7 +39,7 @@ Remove-Item Env:SENTRY_DSN, Env:POSTHOG_PROJECT_API_KEY  # relire .env aux proch
 uv run ruff check .
 uv run ruff format --check .
 uv run python manage.py makemigrations --check --dry-run
-node --test game/tests/test_app.cjs game/tests/test_audio.cjs
+node --test game/tests/test_app.cjs game/tests/test_audio.cjs game/tests/test_navigation.cjs
 ```
 
 Les cinq tests de concurrence sont exécutés avec PostgreSQL et ignorés avec SQLite. La CI les exécute avec PostgreSQL 17. Administration : `/admin/` ; statistiques staff : `/suivi/`.

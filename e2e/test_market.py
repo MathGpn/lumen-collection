@@ -11,6 +11,8 @@ from game.tests.helpers import make_user
 
 
 def switch_player(page, player, base_url):
+    # Wait for requests using the previous session before replacing its cookie.
+    page.wait_for_load_state("networkidle")
     client = Client()
     client.force_login(player)
     page.context.add_cookies(
@@ -144,6 +146,7 @@ def test_manual_market_mission_and_global_history(
     expect(page.locator("#market-mission button")).to_be_disabled()
     page.goto(f"{live_server.url}/joueurs/{other.pk}/refuge/")
     page.get_by_role("button", name="Envoyer un encouragement").click()
+    expect(page.get_by_role("button", name="Encouragement envoyé aujourd'hui")).to_be_disabled()
     page.goto(f"{live_server.url}/marche/")
     expect(page.locator("[data-market-balance]").first).to_have_text("10")
     page.get_by_role("button", name="Réclamer mes 5 crédits").click()

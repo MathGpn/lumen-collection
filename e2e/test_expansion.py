@@ -27,6 +27,7 @@ def test_dynamic_refuge_and_global_visits(page, live_server, login_player, width
     expect(second.locator(f'option[value="{owned[0].pk}"]')).to_have_count(1)
     first.select_option(str(owned[2].pk))
     page.get_by_role("button", name="Enregistrer mon refuge").click()
+    expect(page.locator(".messages")).to_contain_text("Ton refuge est prêt")
     page.reload()
     expect(page.locator(".seat-1")).to_contain_text("Éclipse")
     expect(page.locator(".seat-2")).to_contain_text("Éternité")

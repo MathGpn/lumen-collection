@@ -1,3 +1,24 @@
+from django.utils.cache import patch_vary_headers
+
+
+class NavigationMiddleware:
+    """Let enhanced navigation follow redirects without losing their fragments."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if response.status_code in (301, 302, 303):
+            patch_vary_headers(response, ("X-Lumen-Navigation",))
+            if request.headers.get("X-Lumen-Navigation") == "true":
+                response["X-Lumen-Redirect"] = response["Location"]
+                del response["Location"]
+                response.status_code = 200
+                response["Cache-Control"] = "no-store"
+        return response
+
+
 class NicknameRequiredMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response

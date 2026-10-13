@@ -13,9 +13,26 @@
     const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 20000);
     const main = document.getElementById("main"); main.setAttribute("aria-busy", "true"); main.inert = true;
     try {
-      const response = await fetch(url.href, {credentials: "same-origin", headers: {Accept: "text/html"}, ...request, signal: controller.signal});
+      let fetchUrl = url;
+      let options = request;
+      let response;
+      for (let redirects = 0; redirects <= 5; redirects++) {
+        response = await fetch(fetchUrl.href, {
+          credentials: "same-origin", headers: {Accept: "text/html", "X-Lumen-Navigation": "true"},
+          ...options, signal: controller.signal,
+        });
+        const redirect = response.headers.get("X-Lumen-Redirect");
+        if (!redirect) break;
+        const destination = new URL(redirect, fetchUrl.href);
+        if (!eligible(destination)) { location.assign(destination.href); return false; }
+        if (redirects === 5) throw new Error("redirect loop");
+        fetchUrl = destination;
+        // A redirect after a successful POST is a GET, never a replay of the action.
+        options = {};
+      }
       if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) throw new Error("navigation");
-      const destination = new URL(response.url || url.href);
+      const destination = new URL(response.url || fetchUrl.href, fetchUrl.href);
+      if (destination.pathname === fetchUrl.pathname && destination.search === fetchUrl.search) destination.hash = fetchUrl.hash;
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
       const content = page.getElementById("main");
       if (!content || page.body.dataset.player !== document.body.dataset.player || !eligible(destination)) {
@@ -52,20 +69,28 @@
   };
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    const link = event.target.closest("a[href]");
+    const link = event.target.closest?.("a[href]");
     if (!link || link.hasAttribute("download") || link.target && link.target !== "_self") return;
-    const url = new URL(link.href);
+    let url;
+    try { url = new URL(link.getAttribute("href"), document.baseURI); } catch { return; }
     if (!eligible(url) || url.pathname === location.pathname && url.search === location.search && url.hash) return;
     event.preventDefault(); move(url);
   });
   document.addEventListener("submit", event => {
     const form = event.target;
-    if (event.defaultPrevented || form.target || form.enctype === "multipart/form-data") return;
-    const url = new URL(form.action);
+    if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+    // Named controls (notably name="action") can shadow native form properties.
+    const submitter = event.submitter;
+    const attribute = (name, override) => submitter?.getAttribute(override) ?? form.getAttribute(name);
+    if (attribute("target", "formtarget") || attribute("enctype", "formenctype") === "multipart/form-data") return;
+    const method = (attribute("method", "formmethod") || "get").toLowerCase();
+    if (!["get", "post"].includes(method)) return;
+    let url;
+    try { url = new URL(attribute("action", "formaction") || location.href, document.baseURI); } catch { return; }
     if (!eligible(url)) return;
-    const body = new URLSearchParams(new FormData(form, event.submitter));
+    const body = new URLSearchParams(new FormData(form, submitter));
     event.preventDefault();
-    if (form.method.toLowerCase() === "post") move(url, true, {method: "POST", body});
+    if (method === "post") move(url, true, {method: "POST", body});
     else { url.search = body.toString(); move(url); }
   });
   window.addEventListener("popstate", () => {
