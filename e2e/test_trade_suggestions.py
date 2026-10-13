@@ -33,6 +33,7 @@ def test_suggestion_selection_and_proposal(page, live_server, login_player, widt
     expect(page.locator('#trade-form select[name="wanted"]')).to_have_value(str(rare.pk))
     assert not TradeOffer.objects.exists()
     page.get_by_role("button", name="Proposer cet échange", exact=True).click()
+    expect(page.locator(".trade-card")).to_contain_text("En attente")
     trade = TradeOffer.objects.get()
     assert (trade.creator_id, trade.recipient_id) == (login_player.pk, partner.pk)
     assert (trade.offered_id, trade.wanted_id, trade.status) == (common.pk, rare.pk, "pending")

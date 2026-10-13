@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.utils import timezone
 
-from .capsules import capsule_cards
+from .capsules import capsule_cards, weekly_probabilities
 from .catalog import RARITIES
 from .models import Creature, DailyReward, Discovery
 from .services import game_state
@@ -10,6 +10,7 @@ from .services import game_state
 def game_context(request):
     context = {
         "rarities": RARITIES,
+        "weekly_probabilities": weekly_probabilities(),
         "rarity_count": len(RARITIES),
         "capsule_cards": capsule_cards(),
         "total_creatures": Creature.objects.count(),

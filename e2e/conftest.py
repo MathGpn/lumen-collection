@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from game.models import Creature, User
@@ -39,3 +41,11 @@ def fixed_draw(monkeypatch, transactional_db):
     creature = Creature.objects.get(slug="mousse")
     monkeypatch.setattr("game.services.choose_creature", lambda capsule_type="classic": creature)
     return creature
+
+
+@pytest.fixture(scope="session")
+def browser_type_launch_args(browser_type_launch_args):
+    executable = os.environ.get("LUMEN_BROWSER_EXECUTABLE")
+    if executable:
+        return {**browser_type_launch_args, "executable_path": executable}
+    return browser_type_launch_args

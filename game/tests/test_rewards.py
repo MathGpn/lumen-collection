@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from game import market
+from game.capsules import WEEKLY_SLOTS, weekly_probabilities
 from game.models import (
     CapsuleInventory,
     ClassicPity,
@@ -82,6 +83,33 @@ class RewardsTests(TestCase):
                 patch("game.rewards.secrets.randbelow", return_value=roll),
             ):
                 self.assertEqual(choose_minimum("epic").rarity, rarity)
+
+    def test_weekly_top_rarities_have_fixed_exact_boundaries_in_every_slot(self):
+        for minimum, distribution in WEEKLY_SLOTS:
+            self.assertEqual(sum(distribution), 100)
+            for roll, rarity in (
+                (979, "epic"),
+                (980, "legendary"),
+                (994, "legendary"),
+                (995, "superlegend"),
+                (999, "superlegend"),
+            ):
+                with (
+                    self.subTest(minimum=minimum, roll=roll),
+                    patch("game.rewards.secrets.randbelow", return_value=roll) as random,
+                ):
+                    self.assertEqual(choose_minimum(minimum, distribution).rarity, rarity)
+                    random.assert_called_once_with(1000)
+        self.assertEqual(len(weekly_probabilities()), 5)
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(reverse("rules")), "9,61 %")
+
+    def test_weekly_unrevealed_results_are_not_shown_as_latest_capsule(self):
+        open_weekly(self.user, uuid.uuid4())
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("play"))
+        self.assertIsNone(response.context["latest"])
+        self.assertEqual(len(response.context["weekly_data"]["results"]), 5)
 
     def test_pity_thirtieth_guaranteed_and_retry_does_not_advance(self):
         ClassicPity.objects.create(user=self.user, misses=28)

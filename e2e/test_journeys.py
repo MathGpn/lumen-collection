@@ -25,7 +25,10 @@ def test_capsules_objective_appearance_and_refuge(page, live_server, login_playe
     assert CreditMovement.objects.filter(wallet__user=player, kind="draw").count() == 3
 
     nav = page.get_by_role("navigation", name="Navigation principale")
-    nav.get_by_role("link", name="Objectifs", exact=True).click()
+    nav.get_by_role("link", name="Collection", exact=True).click()
+    page.get_by_role("navigation", name="Ma collection").get_by_role(
+        "link", name="Objectifs", exact=True
+    ).click()
     page.get_by_role("button", name="Accueillir Sylve").click()
     expect(page.get_by_role("button", name="Déjà dans ta collection")).to_be_disabled()
     assert ObjectiveClaim.objects.filter(user=player, code="first_steps").count() == 1
@@ -37,9 +40,13 @@ def test_capsules_objective_appearance_and_refuge(page, live_server, login_playe
     )
     card.get_by_label("Apparence", exact=True).select_option("glow")
     card.get_by_role("button", name="Enregistrer l'apparence de Mousse").click()
+    # The saved portrait changes only after the server response replaces the page.
+    expect(card.locator(".creature-portrait")).to_have_class(re.compile(r"\bappearance-glow\b"))
     assert OwnedCreature.objects.get(user=player, creature=fixed_draw).appearance == "glow"
 
-    nav.get_by_role("link", name="Refuge", exact=True).click()
+    page.get_by_role("navigation", name="Ma collection").get_by_role(
+        "link", name="Mon refuge", exact=True
+    ).click()
     page.get_by_label("Nom du refuge", exact=True).fill("Le jardin du navigateur")
     owned = OwnedCreature.objects.get(user=player, creature=fixed_draw)
     page.locator("#id_slot_1").select_option(str(owned.pk))
@@ -73,8 +80,8 @@ def test_navigation_and_layout(page, live_server, login_player, width):
     nav = page.get_by_role("navigation", name="Navigation principale")
     for label, path in [
         ("Collection", "collection"),
-        ("Objectifs", "objectifs"),
-        ("Refuge", "refuge"),
+        ("Marché", "marche"),
+        ("Jouer", "jouer"),
     ]:
         link = nav.get_by_role("link", name=label, exact=True)
         expect(link).to_be_visible()

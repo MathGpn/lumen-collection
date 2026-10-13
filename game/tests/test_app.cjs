@@ -159,7 +159,8 @@ test("premium inventory enables a draw with zero shards and follows server quant
       new: true, description: "Un esprit.", discovered: 1, total_draws: 1,
       next_request_id: "00000000-0000-4000-8000-000000000002" });
   } });
-  assert.equal(ui.element("draw-button").disabled, true);
+  assert.equal(ui.form.elements.capsule_type.value, "rare");
+  assert.equal(ui.element("draw-button").disabled, false);
   ui.select("rare");
   assert.equal(ui.element("draw-button").disabled, false);
   await ui.submit();

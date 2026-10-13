@@ -7,7 +7,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from .capsules import CAPSULE_WEIGHTS
+from .capsules import CAPSULE_WEIGHTS, WEEKLY_SLOTS
 from .catalog import RARITIES
 from .models import Creature, DailyReward, Draw, OwnedCreature, WeeklyOpening
 from .services import GameError, announce_discovery, lock_wallet
@@ -42,11 +42,12 @@ def history_misses(user):
     return misses
 
 
-def choose_minimum(minimum):
-    """Condition classic probabilities on a minimum rarity, in exact integer units."""
+def choose_minimum(minimum, distribution=None):
+    """Draw from a distribution above a minimum rarity, in exact integer units."""
     keys = [r for r, _, _ in RARITIES]
     start = keys.index(minimum)
-    weights = [round(w * 10) if i >= start else 0 for i, w in enumerate(CAPSULE_WEIGHTS["classic"])]
+    distribution = distribution or CAPSULE_WEIGHTS["classic"]
+    weights = [round(w * 10) if i >= start else 0 for i, w in enumerate(distribution)]
     roll = secrets.randbelow(sum(weights))
     for rarity, weight in zip(keys, weights, strict=True):
         if roll < weight:
@@ -97,7 +98,7 @@ def open_weekly(user, request_id):
     opening = WeeklyOpening.objects.create(user=user, week=week_start(), request_id=request_id)
     keys = [r for r, _, _ in RARITIES]
     creatures = sorted(
-        [choose_minimum(r) for r in ("common", "uncommon", "rare", "rare", "epic")],
+        [choose_minimum(minimum, weights) for minimum, weights in WEEKLY_SLOTS],
         key=lambda c: keys.index(c.rarity),
     )
     for position, creature in enumerate(creatures, 1):

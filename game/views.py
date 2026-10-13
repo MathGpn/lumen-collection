@@ -180,10 +180,24 @@ def resend_verification(request):
     return redirect("play")
 
 
+def weekly_data(user):
+    from .models import WeeklyOpening
+    from .reward_views import serialize_draw
+    from .rewards import week_start
+
+    opening = WeeklyOpening.objects.filter(user=user, week=week_start()).first()
+    if not opening:
+        return None
+    return {
+        "week": opening.week.isoformat(),
+        "results": [serialize_draw(draw) for draw in opening.ordered_draws],
+    }
+
+
 @login_required
 def play(request):
     track(request.user.pk, "game_viewed")
-    latest = request.user.draws.select_related("creature").first()
+    latest = request.user.draws.exclude(capsule_type="weekly").select_related("creature").first()
     total_draws = request.user.draws.count()
     objectives = objective_cards(request.user, total_draws)
     return render(
@@ -196,6 +210,7 @@ def play(request):
             "total_draws": total_draws,
             "objectives_ready": sum(item["ready"] for item in objectives),
             "preview": Creature.objects.filter(slug__in=["sylve", "astral", "aurora"]),
+            "weekly_data": weekly_data(request.user),
         },
     )
 

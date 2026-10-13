@@ -17,6 +17,30 @@ CAPSULE_WEIGHTS = {
 }
 
 
+# Each weekly slot has its own distribution: guarantees do not inflate top rarities.
+WEEKLY_SLOTS = (
+    ("common", (60, 24, 10, 4, 1.5, 0.5)),
+    ("uncommon", (0, 64, 28, 6, 1.5, 0.5)),
+    ("rare", (0, 0, 90, 8, 1.5, 0.5)),
+    ("rare", (0, 0, 90, 8, 1.5, 0.5)),
+    ("epic", (0, 0, 0, 98, 1.5, 0.5)),
+)
+
+
+def weekly_probabilities():
+    return [
+        {
+            "position": i,
+            "minimum": dict((r, label) for r, label, _ in RARITIES)[minimum],
+            "probabilities": [
+                (rarity, label, weight)
+                for (rarity, label, _), weight in zip(RARITIES, weights, strict=True)
+            ],
+        }
+        for i, (minimum, weights) in enumerate(WEEKLY_SLOTS, 1)
+    ]
+
+
 def capsule_cards(quantities=None, balance=0):
     quantities = quantities or {}
     return [

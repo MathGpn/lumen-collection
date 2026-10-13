@@ -18,7 +18,7 @@
     if (Number.isFinite(saved?.volume)) volume = Math.max(0, Math.min(1, saved.volume));
     unlocked = sessionStorage.getItem(key + ".unlocked") === "true";
     const progress = Number(sessionStorage.getItem(key + ".position"));
-    if (Number.isFinite(progress) && progress >= 0) position = progress % 48;
+    if (Number.isFinite(progress) && progress >= 0) position = progress;
   } catch { /* Storage is optional. */ }
   const render = () => {
     toggle.textContent = unavailable ? "Musique indisponible" : enabled ? "Musique activée" : "Musique coupée";
@@ -48,7 +48,7 @@
         music = new window.Howl({
           src: [controls.dataset.musicSrc], format: ["wav"], loop: true,
           volume, autoplay: false,
-          onload: () => { try { music.seek(position); start(); } catch { fail(); } },
+          onload: () => { try { const duration = music.duration(); music.seek(duration > 0 ? position % duration : 0); start(); } catch { fail(); } },
           onloaderror: fail,
           // Another user gesture may unlock playback after an autoplay rejection.
           onplayerror: () => { try { music.pause(); } catch {} unlocked = false; },
@@ -71,6 +71,7 @@
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); else start(); });
   window.addEventListener("pagehide", pause);
+  window.addEventListener("pageshow", start);
   window.addEventListener("storage", (event) => {
     if (event.key !== key) return;
     try {
