@@ -40,6 +40,8 @@ def test_capsules_objective_appearance_and_refuge(page, live_server, login_playe
     )
     card.get_by_label("Apparence", exact=True).select_option("glow")
     card.get_by_role("button", name="Enregistrer l'apparence de Mousse").click()
+    # The saved portrait changes only after the server response replaces the page.
+    expect(card.locator(".creature-portrait")).to_have_class(re.compile(r"\bappearance-glow\b"))
     assert OwnedCreature.objects.get(user=player, creature=fixed_draw).appearance == "glow"
 
     page.get_by_role("navigation", name="Ma collection").get_by_role(
