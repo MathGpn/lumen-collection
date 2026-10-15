@@ -35,7 +35,9 @@ def auction_context(request, *, auction_form=None):
     if rarity in market.SHOP_PRICES:
         auction_query = auction_query.filter(creature__rarity=rarity)
     page = Paginator(auction_query, 20).get_page(request.GET.get("page"))
+    owned = set(request.user.collection.values_list("creature_id", flat=True))
     for auction in page:
+        auction.missing = auction.creature_id not in owned
         auction.minimum = auction.current_bid + 1 if auction.current_bid else auction.starting_price
         auction.bid_maximum = (
             min(market.MAX_BID, auction.buy_now_price - 1)

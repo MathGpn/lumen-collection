@@ -250,6 +250,7 @@ class MarketPagesTests(TestCase):
     def test_home_rarity_count_and_public_release_notes(self):
         self.assertContains(self.client.get(reverse("home")), "6 raretés")
         response = self.client.get(reverse("release_notes"))
-        self.assertContains(response, "0.2.0")
+        for version in ("2.2.0", "2.1.0", "2.0.0", "1.1.0", "1.0.0", "0.1.0", "0.0.1"):
+            self.assertContains(response, f"VERSION {version}")
         self.assertTrue(load_releases())
         call_command("check_releases", stdout=io.StringIO())

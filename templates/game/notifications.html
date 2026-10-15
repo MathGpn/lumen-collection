@@ -3,7 +3,8 @@
 {% block content %}
 <div class="page-heading"><div><div class="eyebrow">ENCHÈRES ET ÉCHANGES</div><h1>Mes notifications.</h1><p>{{ unread_notifications }} notification{{ unread_notifications|pluralize }} non lue{{ unread_notifications|pluralize }}.</p></div><a class="button secondary" href="{% url 'marketplace' %}">Ouvrir le marché ↗</a></div>
 <form method="post" class="notification-list" action="{% url 'notifications_read' %}">{% csrf_token %}
+{% if page %}<div><button class="button secondary">Marquer cette page comme lue</button></div>{% endif %}
 {% for notification in page %}<article class="form-panel{% if not notification.read_at %} unread{% endif %}"><p>{% if not notification.read_at %}<strong>Nouveau · </strong><input type="hidden" name="notification" value="{{ notification.pk }}">{% endif %}{{ notification.message }}</p><time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|date:'d/m/Y à H:i' }}</time> · <a class="text-link" href="{{ notification.destination }}">Voir au marché ↗</a></article>{% empty %}<p class="empty-state">Tes prochaines enchères et échanges apparaîtront ici.</p>{% endfor %}
-{% if page %}<button class="button secondary">Marquer cette page comme lue</button>{% endif %}</form>
+</form>
 <nav class="pagination" aria-label="Pages des notifications">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← Précédent</a>{% endif %}<span>Page {{ page.number }} / {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivant →</a>{% endif %}</nav>
 {% endblock %}

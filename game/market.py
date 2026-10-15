@@ -25,7 +25,7 @@ from .models import (
     User,
     Wallet,
 )
-from .notifications import auction_finished, notify, trade_updated
+from .notifications import announce_auction, auction_finished, notify, trade_updated
 from .services import GameError
 
 SHOP_PRICES = {
@@ -358,7 +358,7 @@ def create_auction(user, creature_id, starting_price, request_id=None, *, buy_no
     if available_duplicates(user.pk, creature_id) < 1:
         raise GameError("Seul un doublon disponible peut être mis aux enchères.")
     data = {"request_id": request_id} if request_id else {}
-    return Auction.objects.create(
+    auction = Auction.objects.create(
         seller=user,
         creature_id=creature_id,
         starting_price=starting_price,
@@ -366,6 +366,8 @@ def create_auction(user, creature_id, starting_price, request_id=None, *, buy_no
         ends_at=timezone.now() + timedelta(hours=24),
         **data,
     )
+    announce_auction(auction)
+    return auction
 
 
 def refund_bid(auction, wallets):
@@ -378,7 +380,7 @@ def refund_bid(auction, wallets):
         )
 
 
-def finish_auction(auction):
+def finish_auction(auction, *, bought_now=False):
     ids = [auction.seller_id]
     if auction.highest_bidder_id:
         ids.append(auction.highest_bidder_id)
@@ -398,7 +400,7 @@ def finish_auction(auction):
         credit(wallets[auction.seller_id], "sale", auction.current_bid, f"auction:{auction.pk}")
         auction.status = "sold"
     auction.save(update_fields=["status"])
-    auction_finished(auction)
+    auction_finished(auction, bought_now=bought_now)
 
 
 @transaction.atomic
@@ -486,7 +488,7 @@ def buy_now(user, auction_id):
     auction.highest_bidder = user
     auction.ends_at = timezone.now()
     auction.save(update_fields=["bid_version", "highest_bidder", "current_bid", "ends_at"])
-    finish_auction(auction)
+    finish_auction(auction, bought_now=True)
     if previous_bidder and previous_bidder != user.pk:
         notify(
             previous_bidder,
@@ -520,16 +522,26 @@ def cancel_auction(user, auction_id):
 @transaction.atomic
 def settle_market():
     lock_market()
-    for trade in TradeOffer.objects.filter(
-        status="pending", expires_at__lte=timezone.now()
-    ).select_related("offered", "wanted"):
+    now = timezone.now()
+    for trade in TradeOffer.objects.filter(status="pending", expires_at__lte=now).select_related(
+        "offered", "wanted"
+    ):
         trade.status = "expired"
         trade.save(update_fields=["status"])
         trade_updated(trade)
-    for auction in Auction.objects.filter(status="active", ends_at__lte=timezone.now()).order_by(
-        "pk"
-    ):
+    for auction in Auction.objects.filter(status="active", ends_at__lte=now).order_by("pk"):
         finish_auction(auction)
+    for auction in Auction.objects.filter(
+        status="active",
+        ends_at__gt=now,
+        ends_at__lte=now + timedelta(minutes=10),
+        ending_notified_at__isnull=True,
+        seller__is_active=True,
+        seller__email_verified=True,
+    ).select_related("creature"):
+        announce_auction(auction, ending=True)
+        auction.ending_notified_at = now
+        auction.save(update_fields=["ending_notified_at"])
 
 
 @transaction.atomic

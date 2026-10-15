@@ -30,13 +30,15 @@ jobs:
       POSTHOG_PROJECT_API_KEY: ""
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           version: "0.12.21"
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run python manage.py check_releases
+      - run: uv run python manage.py check_releases --check-tags
       - run: uv run python manage.py makemigrations --check --dry-run
       - run: uv run python manage.py test --verbosity 2
       - run: node --test game/tests/test_app.cjs game/tests/test_audio.cjs game/tests/test_navigation.cjs

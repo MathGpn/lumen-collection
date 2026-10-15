@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import Notification
+from .models import Notification, User
 
 
 def notify(user_id, event_key, message, section):
@@ -31,9 +31,44 @@ def trade_updated(trade):
         notify(user_id, f"trade:{trade.pk}:{trade.status}", message, "#echanges")
 
 
-def auction_finished(auction):
+def announce_auction(auction, *, ending=False):
+    """Broadcast once per event; the market transaction serializes announcements."""
+    users = User.objects.filter(is_active=True, email_verified=True)
+    if ending:
+        event = "ending"
+        message = (
+            f"Dernières minutes : l’enchère pour {auction.creature.name} "
+            "se termine dans 10 minutes ou moins."
+        )
+    else:
+        users = users.exclude(pk=auction.seller_id)
+        event = "created"
+        message = (
+            f"Nouvelle enchère : {auction.creature.name}, "
+            f"à partir de {auction.starting_price} crédits."
+        )
+    Notification.objects.bulk_create(
+        [
+            Notification(
+                user_id=user_id,
+                event_key=f"auction:{auction.pk}:{event}",
+                message=message,
+                destination=reverse("auctions") + "#encheres",
+            )
+            for user_id in users.values_list("pk", flat=True).iterator()
+        ],
+        batch_size=500,
+        ignore_conflicts=True,
+    )
+
+
+def auction_finished(auction, *, bought_now=False):
     outcome = {"sold": "terminée", "expired": "sans offre", "cancelled": "annulée"}[auction.status]
-    message = f"Enchère {outcome} : {auction.creature.name}"
+    message = (
+        f"Achat immédiat : {auction.creature.name}"
+        if bought_now and auction.status == "sold"
+        else f"Enchère {outcome} : {auction.creature.name}"
+    )
     if auction.status == "sold":
         message += f" pour {auction.current_bid} crédits"
     for user_id in {auction.seller_id, auction.highest_bidder_id} - {None}:

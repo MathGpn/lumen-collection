@@ -480,6 +480,7 @@ class TradeOffer(models.Model):
 
 
 class Auction(models.Model):
+    ending_notified_at = models.DateTimeField(null=True, blank=True)
     buy_now_price = models.PositiveIntegerField(null=True, blank=True)
     request_id = models.UUIDField(default=uuid.uuid4)
     seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name="auctions")

@@ -1,32 +1,116 @@
 [
   {
-    "version": "0.3.0",
-    "date": "2026-10-10",
+    "version": "2.2.0",
+    "date": "2026-10-15",
     "new": [
-      "Une capsule gratuite chaque semaine : cinq Lumens et au moins un Épique.",
-      "Sept récompenses de connexion consécutive, jusqu’à une capsule Épique.",
-      "Vendez vos doublons depuis la collection, avec un prix selon leur rareté.",
-      "Un Épique ou mieux garanti au plus tard après 30 capsules classiques."
+      "Reprends tes capsules hebdomadaires à la dernière révélation, même sur un autre navigateur.",
+      "Un badge « À découvrir » identifie les Lumens absents de ta collection dans la boutique.",
+      "Le classement et les Échos sont accessibles directement depuis la navigation."
     ],
     "fixes": [
-      "Un compte à rebours à la seconde et une synchronisation des enchères.",
-      "Des ouvertures plus spectaculaires, avec une option pour passer l’animation."
+      "Les cinq capsules de la semaine restent terminées après leur révélation et ne sont plus proposées à nouveau.",
+      "La liste des doublons disponibles pour les échanges est repliable et plus facile à parcourir.",
+      "Le compteur de notifications se masque lorsque tout est lu et met en évidence les nouvelles alertes."
     ]
   },
   {
-    "version": "0.2.0",
+    "version": "2.1.0",
+    "date": "2026-10-13",
+    "new": [
+      "Ouvre les cinq capsules hebdomadaires une par une, à ton rythme.",
+      "Consulte les probabilités détaillées de chaque capsule hebdomadaire.",
+      "La page Jouer met les éclats quotidiens et l’ouverture des capsules au premier plan."
+    ],
+    "fixes": [
+      "La navigation entre les pages conserve la musique et évite les rechargements complets.",
+      "Les capsules hebdomadaires garantissent leurs raretés minimales tout en gardant 1,5 % de Légendaire et 0,5 % de Superlégendaire par tirage.",
+      "Les animations, les formulaires et les redirections restent utilisables après un changement de page.",
+      "L’ambiance musicale accompagne plus longtemps l’exploration et les probabilités se consultent dans un panneau repliable."
+    ]
+  },
+  {
+    "version": "2.0.0",
     "date": "2026-10-10",
     "new": [
-      "Trois nouvelles capsules : Rare, Épique et Légendaire, à acheter avec des crédits.",
-      "Un cadeau animé à ton premier retour quotidien : 10 crédits ou une capsule Rare.",
+      "Une capsule gratuite chaque semaine : cinq Lumens, dont au moins deux Rares et un Épique.",
+      "Sept récompenses de connexion consécutive, jusqu’à une capsule Épique.",
+      "Vends tes doublons depuis la collection, avec un prix selon leur rareté.",
+      "Un Épique ou mieux garanti au plus tard après 30 capsules classiques sans Épique.",
+      "Trois capsules à acheter avec des crédits : Rare, Épique et Légendaire.",
+      "Un cadeau animé accompagne ton premier retour quotidien.",
       "Six Lumens au marché chaque jour, un par rareté.",
       "Des pages distinctes pour les enchères et les échanges, avec leurs historiques.",
       "De nouvelles récompenses à 75, 150 et 300 capsules ouvertes.",
-      "Une musique douce pour accompagner ton exploration."
+      "Une musique douce accompagne ton exploration et l’onglet Nouveautés présente les mises à jour."
     ],
     "fixes": [
+      "Les enchères affichent un compte à rebours à la seconde et se synchronisent automatiquement.",
+      "Les ouvertures sont plus spectaculaires, avec une option pour passer l’animation.",
       "Les informations sur les raretés et les monnaies ont été actualisées.",
       "Les ventes libres sont retirées ; l’achat immédiat des enchères reste disponible."
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-10-09",
+    "new": [
+      "Choisis un pseudo unique et modifiable, visible sur ton profil et dans la communauté.",
+      "Un prix d’achat immédiat facultatif permet de conclure une enchère sans attendre.",
+      "Retrouve les offres, surenchères, résultats d’enchères et échanges dans tes notifications privées.",
+      "Le marché suggère des joueurs compatibles et des échanges qui complètent vos deux collections.",
+      "Réagis aux Échos avec « Bravo », « Quelle chance ! » ou « Je le cherche ».",
+      "Ajoute un message à tes encouragements, visible dans le refuge du destinataire.",
+      "Recherche un Lumen par son nom et sa rareté dans la collection."
+    ],
+    "fixes": [
+      "L’ouverture des capsules profite d’un portail animé et d’une révélation aux couleurs de la rareté.",
+      "Les enchères terminées disposent d’un historique public paginé.",
+      "Les éclats quotidiens passent à cinq, avec un complément pour le bonus déjà réclamé le jour du changement."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-10-06",
+    "new": [
+      "Le catalogue passe à 100 Lumens et six raretés, avec les Épiques et les Superlégendaires.",
+      "Un classement global permet de visiter les collections et les refuges des autres joueurs.",
+      "Le marché accueille une offre quotidienne, des échanges de doublons et des enchères de 24 heures.",
+      "Deux monnaies distinctes : les éclats pour les capsules et les crédits pour le marché.",
+      "Des défis quotidiens alternent entre ouvertures de capsules, visites, encouragements et aménagement du refuge.",
+      "Les Échos annoncent les premières découvertes légendaires et super légendaires obtenues dans les capsules."
+    ],
+    "fixes": [
+      "Les dernières copies de chaque Lumen sont conservées pendant les échanges et les enchères.",
+      "Les crédits d’enchère sont réservés puis remboursés lorsqu’une autre offre prend la tête.",
+      "Les collections se parcourent par rareté et les doublons ne donnent pas de points supplémentaires au classement."
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-10-04",
+    "new": [
+      "Des effets sonores accompagnent l’ouverture des capsules et les révélations selon leur rareté.",
+      "Le volume et l’activation du son sont mémorisés dans ton navigateur.",
+      "Les statistiques facultatives peuvent être activées ou désactivées depuis ton compte."
+    ],
+    "fixes": [
+      "Les onglets masqués restent silencieux.",
+      "Le suivi des erreurs et les vérifications automatiques des parcours joueurs améliorent la fiabilité du jeu."
+    ]
+  },
+  {
+    "version": "0.0.1",
+    "date": "2026-10-03",
+    "new": [
+      "Découvre les 40 premiers Lumens, répartis en quatre raretés, et conserve ta collection.",
+      "Ouvre des capsules avec ton bonus de bienvenue et ta récompense quotidienne.",
+      "Réclame des Lumens garantis grâce aux objectifs de capsules ouvertes.",
+      "Débloque les apparences Halo doux et Constellation grâce à tes doublons.",
+      "Aménage un refuge personnel avec six compagnons, des ambiances et des décorations."
+    ],
+    "fixes": [
+      "Les demandes rejouées ne débitent pas une seconde fois le solde.",
+      "La confirmation de l’adresse email protège l’accès au jeu."
     ]
   }
 ]

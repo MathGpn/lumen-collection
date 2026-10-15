@@ -4,7 +4,7 @@ from game.market import settle_market
 
 
 class Command(BaseCommand):
-    help = "Termine les enchères et expire les échanges arrivés à échéance."
+    help = "Envoie les rappels de fin, termine les enchères et expire les échanges."
 
     def handle(self, *args, **options):
         settle_market()
