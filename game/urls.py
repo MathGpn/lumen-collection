@@ -5,6 +5,11 @@ from . import market_views, notifications, reaction_views, reward_views, views
 
 urlpatterns = [
     path("capsules/hebdomadaire/ouvrir/", reward_views.weekly_open, name="weekly_open"),
+    path(
+        "capsules/hebdomadaire/<int:opening_id>/reveler/",
+        reward_views.weekly_reveal,
+        name="weekly_reveal",
+    ),
     path("collection/<int:creature_id>/vendre/", reward_views.quick_sale, name="quick_sale"),
     path("encheres/actualites/", reward_views.auction_updates, name="auction_updates"),
     path("", views.home, name="home"),

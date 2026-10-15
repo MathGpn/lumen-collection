@@ -52,7 +52,12 @@
         if (value != null) document.querySelectorAll(selector).forEach(el => { el.textContent = value; });
       }
       const inbox = document.getElementById("notifications-link");
-      if (inbox) inbox.setAttribute("aria-label", page.getElementById("notifications-link").getAttribute("aria-label"));
+      if (inbox) {
+        const updated = page.getElementById("notifications-link");
+        inbox.setAttribute("aria-label", updated.getAttribute("aria-label"));
+        inbox.classList.toggle("has-unread", updated.classList.contains("has-unread"));
+        document.getElementById("notifications-count").hidden = page.getElementById("notifications-count").hidden;
+      }
       if (push && destination.href !== location.href) history.pushState({}, "", destination.href);
       document.dispatchEvent(new CustomEvent("lumen:page"));
       const anchor = destination.hash && document.getElementById(decodeURIComponent(destination.hash.slice(1)));

@@ -38,6 +38,7 @@ def game_context(request):
             user=request.user, week=week_start()
         ).first()
         context["weekly_request_id"] = uuid.uuid4()
+        context["weekly_week"] = week_start().isoformat()
         context["pending_daily_reward"] = (
             DailyReward.objects.filter(
                 user=request.user, day=timezone.localdate(), revealed_at__isnull=True

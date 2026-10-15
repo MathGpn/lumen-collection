@@ -118,3 +118,17 @@ def open_weekly(user, request_id):
         if created:
             announce_discovery(owned, "draw")
     return opening
+
+
+@transaction.atomic
+def reveal_weekly(user, opening_id, position, *, complete=False):
+    lock_wallet(user)
+    opening = WeeklyOpening.objects.filter(pk=opening_id, user=user).first()
+    if not opening:
+        raise GameError("Cette capsule hebdomadaire est introuvable.")
+    if not complete and position > opening.revealed_count + 1:
+        raise GameError("Ouvre les capsules dans l’ordre.")
+    if position > opening.revealed_count:
+        opening.revealed_count = position
+        opening.save(update_fields=["revealed_count"])
+    return opening

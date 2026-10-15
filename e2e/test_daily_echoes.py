@@ -43,6 +43,8 @@ def test_daily_reward_challenge_and_immersive_opening(
 
 
 def test_other_players_receive_echo_notification(page, live_server, login_player):
+    # Avoid sharing SQLite’s test connection with the initial notification polls.
+    page.wait_for_load_state("networkidle")
     discoverer = make_user("discoverer-browser@example.invalid")
     creature = Creature.objects.get(slug="eternite")
     with patch("game.services.choose_creature", return_value=creature):
@@ -58,11 +60,11 @@ def test_other_players_receive_echo_notification(page, live_server, login_player
     page.evaluate("window.dispatchEvent(new Event('focus'))")
     expect(banner).to_be_hidden()
     nav = page.get_by_role("navigation", name="Navigation principale")
-    nav.locator(".nav-more summary").click()
-    nav.get_by_role("link", name="Échos des découvertes", exact=True).click()
+    nav.get_by_role("link", name="Les Échos", exact=True).click()
     expect(page.locator(".echo-card")).to_have_count(1)
     expect(page.locator(".echo-card")).to_contain_text("Éternité")
     page.screenshot(path=str(Path(".tools") / "echoes-desktop.png"), full_page=True)
+    page.wait_for_load_state("networkidle")
     with patch("game.services.choose_creature", return_value=creature):
         perform_draw(discoverer, uuid.uuid4())
     page.reload()

@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from . import market
 from .market_forms import AuctionForm, BidForm, PartnerForm, TradeForm
-from .models import Auction, DailyReward, ShopPurchase, TradeOffer, User
+from .models import Auction, DailyReward, OwnedCreature, ShopPurchase, TradeOffer, User
 from .services import GameError, buy_capsule, claim_market_mission
 from .social import record_social
 from .views import limited, too_many
@@ -98,7 +98,13 @@ def marketplace(request):
             "offer_id", flat=True
         )
     )
+    owned = set(
+        OwnedCreature.objects.filter(user=request.user, count__gt=0).values_list(
+            "creature_id", flat=True
+        )
+    )
     for offer in offers:
+        offer.missing = offer.creature_id not in owned
         offer.purchased = offer.pk in purchased
         offer.can_buy = request.user.wallet.market_balance >= offer.price
     return render(
