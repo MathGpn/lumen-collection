@@ -130,6 +130,7 @@ class CommunityTests(TestCase):
 
     def test_buy_now_failure_rolls_back_everything_including_notifications(self):
         auction = market.create_auction(self.seller, self.creature.pk, 3, buy_now_price=8)
+        previous_notifications = set(Notification.objects.values_list("pk", flat=True))
         with (
             patch("game.market.add_copy", side_effect=RuntimeError),
             self.assertRaises(RuntimeError),
@@ -140,7 +141,9 @@ class CommunityTests(TestCase):
         self.assertEqual(
             OwnedCreature.objects.get(user=self.seller, creature=self.creature).count, 2
         )
-        self.assertFalse(Notification.objects.exists())
+        self.assertSetEqual(
+            set(Notification.objects.values_list("pk", flat=True)), previous_notifications
+        )
         self.assert_ledger()
 
     def test_free_sales_are_disabled_and_legacy_reservations_can_be_cancelled(self):

@@ -24,14 +24,23 @@ def test_buy_now_with_notifications_and_no_free_sales(page, live_server, login_p
     switch_player(page, buyer, live_server.url)
     page.goto(f"{live_server.url}/encheres/")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    expect(page.locator(".auction-card .missing-badge")).to_have_text("À découvrir")
     page.get_by_role("button", name="Acheter immédiatement · 5 crédits", exact=True).click()
     expect(page.locator("[data-market-balance]").first).to_have_text("5")
     assert Auction.objects.get().status == "sold"
     assert Wallet.objects.get(user=buyer).market_balance == 5
     expect(page.locator("#notifications-count")).to_be_visible()
-    expect(page.locator("#notifications-count")).to_have_text("1")
+    expect(page.locator("#notifications-count")).to_have_text("2")
     page.locator("#notifications-link").click()
-    expect(page.locator(".notification-list")).to_contain_text("Mousse pour 5 crédits")
+    expect(page.locator(".notification-list")).to_contain_text("Nouvelle enchère : Mousse")
+    expect(page.locator(".notification-list")).to_contain_text(
+        "Achat immédiat : Mousse pour 5 crédits"
+    )
+    read_button = page.get_by_role("button", name="Marquer cette page comme lue")
+    assert (
+        read_button.bounding_box()["y"]
+        < page.locator(".notification-list article").first.bounding_box()["y"]
+    )
     page.screenshot(path=str(Path(".tools") / f"notifications-{width}.png"), full_page=True)
     page.get_by_role("button", name="Marquer cette page comme lue").click()
     expect(page.locator("#notifications-count")).to_have_text("0")
