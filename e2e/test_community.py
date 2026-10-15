@@ -28,11 +28,14 @@ def test_buy_now_with_notifications_and_no_free_sales(page, live_server, login_p
     expect(page.locator("[data-market-balance]").first).to_have_text("5")
     assert Auction.objects.get().status == "sold"
     assert Wallet.objects.get(user=buyer).market_balance == 5
+    expect(page.locator("#notifications-count")).to_be_visible()
+    expect(page.locator("#notifications-count")).to_have_text("1")
     page.locator("#notifications-link").click()
     expect(page.locator(".notification-list")).to_contain_text("Mousse pour 5 crédits")
     page.screenshot(path=str(Path(".tools") / f"notifications-{width}.png"), full_page=True)
     page.get_by_role("button", name="Marquer cette page comme lue").click()
     expect(page.locator("#notifications-count")).to_have_text("0")
+    expect(page.locator("#notifications-count")).to_be_hidden()
     page.goto(f"{live_server.url}/marche/")
     expect(page.locator("#ventes-libres")).to_have_count(0)
     expect(page.get_by_label("Doublon à vendre", exact=True)).to_have_count(0)

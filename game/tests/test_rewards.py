@@ -22,7 +22,7 @@ from game.models import (
     Wallet,
     WeeklyOpening,
 )
-from game.rewards import STREAK_REWARDS, choose_minimum, history_misses, open_weekly
+from game.rewards import STREAK_REWARDS, choose_minimum, history_misses, open_weekly, reveal_weekly
 from game.services import GameError, game_state, grant_market_daily, perform_draw
 
 from .helpers import make_user, seed_catalog
@@ -110,6 +110,78 @@ class RewardsTests(TestCase):
         response = self.client.get(reverse("play"))
         self.assertIsNone(response.context["latest"])
         self.assertEqual(len(response.context["weekly_data"]["results"]), 5)
+
+    def test_weekly_progress_survives_new_session_and_next_day_without_replay(self):
+        self.client.force_login(self.user)
+        opening = open_weekly(self.user, uuid.uuid4())
+        url = reverse("weekly_reveal", args=[opening.pk])
+        for position in range(1, 6):
+            response = self.client.post(url, {"position": position})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["revealed_count"], position)
+            # A response lost in transit may be retried without changing progress.
+            self.assertEqual(self.client.post(url, {"position": position}).json(), response.json())
+        fresh = Client()
+        fresh.force_login(self.user)
+        with patch(
+            "django.utils.timezone.localdate", return_value=opening.week + timedelta(days=6)
+        ):
+            response = fresh.get(reverse("play"))
+            self.assertIsNone(response.context["weekly_data"])
+            self.assertNotContains(response, 'id="weekly-data"')
+            self.assertNotContains(response, 'class="weekly-result ')
+            self.assertContains(response, "Capsule déjà ouverte cette semaine")
+            replay = fresh.post(
+                reverse("weekly_open"),
+                {"request_id": uuid.uuid4()},
+                HTTP_ACCEPT="application/json",
+            ).json()
+            self.assertEqual(replay["results"], [])
+            self.assertEqual(replay["revealed_count"], 5)
+        self.assertEqual(self.user.draws.count(), 5)
+        with patch(
+            "django.utils.timezone.localdate", return_value=opening.week + timedelta(days=7)
+        ):
+            response = fresh.get(reverse("play"))
+            self.assertIsNone(response.context["weekly_opening"])
+            following = open_weekly(self.user, uuid.uuid4())
+            self.assertEqual(following.revealed_count, 0)
+            self.assertEqual(self.user.draws.count(), 10)
+
+    def test_weekly_partial_progress_is_authoritative_on_page_reload(self):
+        opening = open_weekly(self.user, uuid.uuid4())
+        reveal_weekly(self.user, opening.pk, 1)
+        reveal_weekly(self.user, opening.pk, 2)
+        self.client.force_login(self.user)
+        data = self.client.get(reverse("play")).context["weekly_data"]
+        self.assertEqual(data["revealed_count"], 2)
+        self.assertEqual(len(data["results"]), 5)
+        self.assertEqual(data["reveal_url"], reverse("weekly_reveal", args=[opening.pk]))
+
+    def test_weekly_reveal_checks_owner_order_csrf_and_method(self):
+        opening = open_weekly(self.user, uuid.uuid4())
+        url = reverse("weekly_reveal", args=[opening.pk])
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(self.user)
+        self.assertEqual(csrf.post(url, {"position": 1}).status_code, 403)
+        for position in ["", "abc", "1.5", -1, 0, 6]:
+            with self.subTest(position=position):
+                self.assertEqual(self.client.post(url, {"position": position}).status_code, 400)
+        self.assertEqual(self.client.post(url, {"position": 2}).status_code, 409)
+        other = make_user("weekly-other@example.invalid")
+        self.client.force_login(other)
+        self.assertEqual(self.client.post(url, {"position": 1}).status_code, 409)
+        opening.refresh_from_db()
+        self.assertEqual(opening.revealed_count, 0)
+
+    def test_weekly_without_javascript_is_completed_after_redirect(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("weekly_open"), {"request_id": uuid.uuid4()})
+        self.assertRedirects(response, reverse("play"))
+        self.assertEqual(WeeklyOpening.objects.get(user=self.user).revealed_count, 5)
+        self.assertIsNone(self.client.get(reverse("play")).context["weekly_data"])
 
     def test_pity_thirtieth_guaranteed_and_retry_does_not_advance(self):
         ClassicPity.objects.create(user=self.user, misses=28)

@@ -41,7 +41,7 @@
       if (cost) cost.textContent = selectedType() === "classic" ? "✧ 1 éclat" : "1 capsule";
       document.querySelectorAll("[data-capsule-odds]").forEach((el) => { el.hidden = el.dataset.capsuleOdds !== selectedType(); });
       const weeklyButton = document.querySelector("#weekly-form button");
-      if (weeklyButton) weeklyButton.disabled = busy || window.LumenWeeklyBusy || !verified;
+      if (weeklyButton) weeklyButton.disabled = weeklyButton.form?.dataset.completed === "true" || busy || window.LumenWeeklyBusy || !verified;
       label.textContent = pendingRetry ? "Réessayer le même tirage" : "Ouvrir une capsule";
     };
     const updateState = (data) => {

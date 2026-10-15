@@ -658,12 +658,16 @@ class WeeklyOpening(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="weekly_openings")
     week = models.DateField()
     request_id = models.UUIDField()
+    revealed_count = models.PositiveSmallIntegerField(default=0, db_default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["user", "week"], name="weekly_opening_once"),
             models.UniqueConstraint(fields=["user", "request_id"], name="weekly_request_once"),
+            models.CheckConstraint(
+                condition=models.Q(revealed_count__lte=5), name="weekly_reveals_bounded"
+            ),
         ]
 
 

@@ -51,3 +51,18 @@
 .quick-sale{margin-top:14px;border-top:1px solid #ded8d0;padding-top:12px;font-size:11px}.quick-sale summary{cursor:pointer;font-weight:600;line-height:1.7}.quick-sale form{display:grid;gap:10px;margin-top:10px}.quick-sale input[type=number]{width:100%;padding:9px;border:1px solid #cdd6c6;border-radius:8px}.quick-sale p{margin:0}.sale-total{font-weight:600}
 .auction-countdown{font-size:26px!important;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.08em;color:#34564a;background:#eef3e9;padding:12px;border-radius:12px}.auction-countdown.ending-soon{color:#984526;background:#fff0de;border:1px solid #e5b38e}
 @media(max-width:780px){.weekly-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.weekly-result:last-child{grid-column:1/-1}.weekly-card,.streak-card{padding:22px}}
+
+
+.shop-offer-topline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.missing-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:1px solid #b9c9a5;border-radius:999px;background:#edf3e3;color:#365323;font-size:10px;font-weight:700;white-space:nowrap}
+.trade-compose{grid-template-columns:minmax(0,1fr) 320px;align-items:start}
+.duplicate-panel{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--white)}
+.duplicate-panel>summary{cursor:pointer;padding:16px;font-size:14px;font-weight:600}
+.duplicate-count{font-size:11px;font-weight:400;color:var(--muted);white-space:nowrap;margin-left:5px}
+.duplicate-panel .duplicate-list{max-height:280px;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 12px;gap:2px}
+.duplicate-panel .duplicate-list>div{gap:10px;padding:8px 0}
+.duplicate-panel .duplicate-list img{width:40px;height:40px;flex:none}
+.duplicate-panel .duplicate-list span{font-size:12px;gap:3px;min-width:0;overflow-wrap:anywhere}
+.duplicate-panel .duplicate-list .rarity{font-size:9px}
+.trade-card .trade-pair>div{min-width:0;text-align:center;overflow-wrap:anywhere}
+@media(max-width:780px){.trade-compose{grid-template-columns:1fr}.duplicate-panel{grid-row:1}}

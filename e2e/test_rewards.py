@@ -10,7 +10,7 @@ from game.models import ClassicPity, Creature, Draw, OwnedCreature, Wallet, Week
 
 
 @pytest.mark.parametrize("width", [390, 1280], ids=["mobile", "desktop"])
-def test_weekly_manual_open_skip_replay_and_collection_sale(page, live_server, login_player, width):
+def test_weekly_manual_open_once_and_collection_sale(page, live_server, login_player, width):
     page.set_viewport_size({"width": width, "height": 850})
     page.goto(f"{live_server.url}/jouer/")
     page.locator("#weekly-form button").click()
@@ -26,22 +26,17 @@ def test_weekly_manual_open_skip_replay_and_collection_sale(page, live_server, l
     assert Draw.objects.filter(user=login_player).count() == 5
     assert WeeklyOpening.objects.filter(user=login_player).count() == 1
     assert Wallet.objects.get(user=login_player).balance == 10
-    expect(page.locator("#weekly-form button")).to_be_enabled()
-    names = page.locator(".weekly-result h3").all_text_contents()
+    expect(page.locator("#weekly-form button")).to_be_disabled()
+    assert WeeklyOpening.objects.get(user=login_player).revealed_count == 5
+    page.evaluate("sessionStorage.clear()")
     page.reload()
-    assert page.locator(".weekly-result h3").all_text_contents() == names
-    page.emulate_media(reduced_motion="reduce")
-    page.locator("#weekly-form button").click()
-    expect(page.locator("#weekly-next")).to_be_visible()
-    for position in range(5):
-        page.locator("#weekly-next").click()
-        if position < 4:
-            expect(page.locator("#weekly-next")).to_be_enabled()
-        else:
-            expect(page.locator("#weekly-next")).to_be_hidden()
-    expect(page.locator("#weekly-results")).to_be_visible()
+    expect(page.locator("#weekly-form button")).to_be_disabled()
+    expect(page.locator("#weekly-form button")).to_have_text("Capsule déjà ouverte cette semaine ✓")
+    expect(page.locator("#weekly-next")).to_be_hidden()
+    expect(page.locator("#weekly-results")).to_be_hidden()
+    expect(page.locator(".weekly-result")).to_have_count(0)
+    expect(page.locator("#draw-button")).to_be_enabled()
     assert Draw.objects.filter(user=login_player).count() == 5
-    expect(page.locator("#weekly-form button")).to_be_enabled()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path=str(Path(".tools") / f"weekly-{width}.png"), full_page=True)
     creature = Creature.objects.get(slug="mousse")
@@ -172,10 +167,11 @@ def test_weekly_five_manual_reveals_and_resume(page, live_server, login_player, 
             ).click()
             expect(page.locator("#weekly-next")).to_have_text("Ouvrir la capsule 3 / 5")
             expect(page.locator(".weekly-result")).to_have_count(2)
+            page.evaluate("sessionStorage.clear()")
             page.reload()
             expect(page.locator("#weekly-next")).to_have_text("Ouvrir la capsule 3 / 5")
     expect(page.locator("#weekly-results")).to_be_visible(timeout=6000)
-    expect(page.locator("#weekly-form button")).to_be_enabled()
+    expect(page.locator("#weekly-form button")).to_be_disabled()
     expect(page.locator("#draw-button")).to_be_enabled()
     expect(page.locator("#opening-skip")).to_be_hidden()
     draws = list(WeeklyOpening.objects.get(user=login_player).ordered_draws)

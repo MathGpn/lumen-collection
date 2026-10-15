@@ -182,16 +182,13 @@ def resend_verification(request):
 
 def weekly_data(user):
     from .models import WeeklyOpening
-    from .reward_views import serialize_draw
+    from .reward_views import serialize_weekly
     from .rewards import week_start
 
     opening = WeeklyOpening.objects.filter(user=user, week=week_start()).first()
-    if not opening:
+    if not opening or opening.revealed_count == 5:
         return None
-    return {
-        "week": opening.week.isoformat(),
-        "results": [serialize_draw(draw) for draw in opening.ordered_draws],
-    }
+    return serialize_weekly(opening)
 
 
 @login_required

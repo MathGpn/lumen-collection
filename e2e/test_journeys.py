@@ -74,13 +74,15 @@ def test_signup_and_email_confirmation(page, live_server, transactional_db):
     expect(page.get_by_role("button", name=re.compile("^Ouvrir une capsule"))).to_be_enabled()
 
 
-@pytest.mark.parametrize("width", [390, 1280], ids=["mobile", "desktop"])
+@pytest.mark.parametrize("width", [320, 390, 768, 1060, 1280])
 def test_navigation_and_layout(page, live_server, login_player, width):
     page.set_viewport_size({"width": width, "height": 850})
     nav = page.get_by_role("navigation", name="Navigation principale")
     for label, path in [
         ("Collection", "collection"),
         ("Marché", "marche"),
+        ("Classement", "classement"),
+        ("Les Échos", "echos"),
         ("Jouer", "jouer"),
     ]:
         link = nav.get_by_role("link", name=label, exact=True)

@@ -35,6 +35,10 @@ def test_daily_shop_and_market_layout(page, live_server, login_player, width):
     page.goto(f"{live_server.url}/marche/")
     expect(page.get_by_role("heading", name="Le marché des Lumens.", exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    missing_card = page.locator("#boutique .auction-card").filter(
+        has=page.get_by_role("heading", name="Mousse", exact=True)
+    )
+    expect(missing_card.get_by_text("À découvrir", exact=False)).to_be_visible()
     page.locator("#boutique").screenshot(path=str(Path(".tools") / f"shop-{width}.png"))
     page.locator("#boutique .auction-card").filter(
         has=page.get_by_role("heading", name="Mousse", exact=True)
@@ -42,6 +46,7 @@ def test_daily_shop_and_market_layout(page, live_server, login_player, width):
     expect(page.get_by_role("button", name="Déjà acheté aujourd'hui")).to_be_disabled()
     expect(page.locator("[data-market-balance]").first).to_have_text("7")
     assert OwnedCreature.objects.get(user=player, creature=common).count == 1
+    expect(missing_card.locator(".missing-badge")).to_have_count(0)
     page.reload()
     expect(page.get_by_role("button", name="Déjà acheté aujourd'hui")).to_be_disabled()
     assert Wallet.objects.get(user=player).market_balance == 7

@@ -69,6 +69,21 @@ class MarketTests(TestCase):
         self.assertEqual([o.price for o in first], [3, 6, 12, 25, 60, 120])
         self.assertEqual(DailyOffer.objects.count(), 6)
 
+    def test_shop_marks_only_species_missing_from_the_collection(self):
+        self.client.force_login(self.buyer)
+        offers = market.daily_offers()
+        owned_offer = offers[0]
+        OwnedCreature.objects.create(user=self.buyer, creature=owned_offer.creature, count=1)
+        response = self.client.get(reverse("marketplace"))
+        cards = response.context["offers"]
+        self.assertFalse(cards[0].missing)
+        self.assertEqual(
+            {card.creature_id for card in cards if card.missing},
+            {card.creature_id for card in cards}
+            - set(self.buyer.collection.values_list("creature_id", flat=True)),
+        )
+        self.assertContains(response, 'class="missing-badge"', count=sum(c.missing for c in cards))
+
     def test_shop_purchase_is_once_per_account_and_does_not_create_echo(self):
         offer = self.offer(self.legendary, 3)
         self.assertTrue(market.buy_daily_offer(self.buyer, offer.pk))

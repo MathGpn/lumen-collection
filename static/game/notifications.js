@@ -14,7 +14,10 @@
       if (!response.ok || response.redirected) return;
       const data = await response.json();
       if (!Number.isSafeInteger(data.unread) || data.unread < 0) return;
-      document.getElementById("notifications-count").textContent = data.unread;
+      const badge = document.getElementById("notifications-count");
+      badge.textContent = data.unread;
+      badge.hidden = data.unread === 0;
+      link.classList.toggle("has-unread", data.unread > 0);
       link.setAttribute("aria-label", `Notifications : ${data.unread} non lues`);
     } catch { /* Keep the inbox accessible while offline. */ }
     finally { busy = false; }
